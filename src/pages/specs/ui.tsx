@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { formatNumber } from "../../components/format";
+import type { Lang } from "../../lib/i18n";
 
 export function Card({ label, title, children, className = "" }: { label: string; title?: string; children?: ReactNode; className?: string }) {
   return (
@@ -42,11 +44,11 @@ export function Bar({ pct, warn, label }: { pct: number; warn?: boolean; label: 
   );
 }
 
-export const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
+export const gb = (bytes: number, lang: Lang) => formatNumber(bytes / 1024 ** 3, lang, 1);
 
-export function formatUptime(secs: number): string {
+export function formatUptime(secs: number, lang: Lang): string {
   const d = Math.floor(secs / 86400);
   const h = Math.floor((secs % 86400) / 3600);
   const m = Math.floor((secs % 3600) / 60);
-  return d ? `${d} j ${h} h ${m} min` : `${h} h ${m} min`;
+  return d ? `${d} ${lang === "fr" ? "j" : "d"} ${h} h ${m} min` : `${h} h ${m} min`;
 }

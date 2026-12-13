@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Provider } from "../../lib/api";
+import { useI18n } from "../../lib/i18n";
 
 const GROUPS = [
   ["cli", "CLI"],
@@ -20,6 +21,7 @@ interface Props {
 /** Menu déroulant des fournisseurs IA groupés, avec sous-sélecteur de modèle pour local/cloud. */
 export function ProviderPicker({ providers, value, onChange, models, modelsError, model, onModel }: Props) {
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const current = providers?.find((p) => p.id === value);
 
@@ -46,17 +48,17 @@ export function ProviderPicker({ providers, value, onChange, models, modelsError
       {showModels &&
         (modelsError ? (
           <span className="max-w-48 truncate text-xs text-red-300" title={modelsError}>
-            Modèles indisponibles
+            {t("assistant.modelsUnavailable")}
           </span>
         ) : (
           <select
             value={model}
             onChange={(e) => onModel(e.target.value)}
             disabled={!models}
-            aria-label="Modèle"
+            aria-label={t("assistant.model")}
             className="glass max-w-56 cursor-pointer truncate rounded-xl px-3 py-2 text-xs text-zinc-200 focus:border-accent/60 focus:outline-none disabled:cursor-wait [&>option]:bg-zinc-900"
           >
-            <option value="">{models ? "Modèle par défaut" : "Chargement des modèles…"}</option>
+            <option value="">{models ? t("assistant.defaultModel") : t("assistant.loadingModels")}</option>
             {model && !models?.includes(model) && <option value={model}>{model}</option>}
             {models?.map((m) => (
               <option key={m} value={m}>
@@ -75,7 +77,7 @@ export function ProviderPicker({ providers, value, onChange, models, modelsError
           className="glass flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs text-zinc-200 transition-colors hover:bg-white/10"
         >
           <span className={`size-1.5 rounded-full ${current?.available ? "bg-accent-2" : "bg-zinc-600"}`} />
-          {current?.label ?? (providers ? "Choisir une IA" : "Détection…")}
+          {current?.label ?? (providers ? t("assistant.chooseAi") : t("settings.detecting"))}
           <svg viewBox="0 0 24 24" className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
             <path d="m6 9 6 6 6-6" />
           </svg>
@@ -84,7 +86,7 @@ export function ProviderPicker({ providers, value, onChange, models, modelsError
         {open && providers && (
           <div
             role="listbox"
-            aria-label="Fournisseur IA"
+            aria-label={t("assistant.provider")}
             className="glass absolute top-full right-0 z-40 mt-2 max-h-[65vh] w-80 animate-rise overflow-y-auto rounded-2xl bg-zinc-950/90 p-2"
           >
             {GROUPS.map(([group, title]) => {
@@ -116,7 +118,7 @@ export function ProviderPicker({ providers, value, onChange, models, modelsError
                           {p.detail}
                         </span>
                         {!p.available && p.needsKey && (
-                          <span className="block text-[11px] text-accent-2">Ajoute la clé API dans Paramètres › IA.</span>
+                          <span className="block text-[11px] text-accent-2">{t("assistant.addKeyHint")}</span>
                         )}
                       </span>
                     </button>

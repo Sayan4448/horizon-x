@@ -2,11 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormat } from "../../components/format";
 import { useI18n } from "../../lib/i18n";
 
-/** « Fabric 0.16.9 » -> « Fabric ». */
-export function loaderName(loader: string | null): string {
-  return loader?.split(/\s+/)[0] || "Vanilla";
-}
-
 /**
  * Lance une action qui renvoie les étapes du mode Boost, les affiche quelques secondes,
  * garde l'erreur affichée jusqu'au prochain essai.

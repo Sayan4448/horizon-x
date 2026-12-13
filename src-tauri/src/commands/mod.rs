@@ -3,7 +3,6 @@
 
 pub mod ai;
 pub mod library;
-pub mod minecraft;
 pub mod optimizer;
 pub mod system;
 

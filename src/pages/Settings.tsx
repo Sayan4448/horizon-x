@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { api, errorText, type LauncherInfo, type Provider, type Settings as SettingsData } from "../lib/api";
+import { api, type Provider, type Settings as SettingsData } from "../lib/api";
 import { PageHeader, buttonClass, primaryButtonClass } from "../components/PageHeader";
 import { Switch } from "../components/Switch";
+import { useFormat } from "../components/format";
+import { useI18n, type Lang } from "../lib/i18n";
 
 const KEY_PROVIDERS: { id: string; label: string; url: string }[] = [
   { id: "groq", label: "Groq", url: "console.groq.com" },
@@ -11,26 +13,25 @@ const KEY_PROVIDERS: { id: string; label: string; url: string }[] = [
   { id: "xai", label: "Grok (xAI)", url: "console.x.ai" },
 ];
 
-const SECTIONS = [
-  { id: "general", label: "Général" },
-  { id: "safety", label: "Sécurité & sauvegardes" },
-  { id: "paths", label: "Dossiers" },
-  { id: "ai", label: "Intelligence artificielle" },
-  { id: "about", label: "À propos" },
-] as const;
+const SECTIONS = ["general", "safety", "paths", "ai", "about"] as const;
+
+const LANGS: { id: Lang; label: string }[] = [
+  { id: "fr", label: "Français" },
+  { id: "en", label: "English" },
+];
 
 export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
   const [settings, setSettings] = useState<SettingsData | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const [launchers, setLaunchers] = useState<LauncherInfo[]>([]);
   const [providers, setProviders] = useState<Provider[] | null>(null);
   const [secrets, setSecrets] = useState<Record<string, boolean>>({});
-  const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("general");
+  const [section, setSection] = useState<(typeof SECTIONS)[number]>("general");
   const saveTimer = useRef<number | undefined>(undefined);
+  const { t, lang, setLang } = useI18n();
+  const { err } = useFormat();
 
   useEffect(() => {
-    api.getSettings().then(setSettings).catch((e) => setStatus({ ok: false, text: errorText(e) }));
-    api.mcLaunchers().then(setLaunchers).catch(() => {});
+    api.getSettings().then(setSettings).catch((e) => setStatus({ ok: false, text: err(e) }));
     api.secretStatus().then(setSecrets).catch(() => {});
     api.aiProviders().then(setProviders).catch(() => setProviders([]));
   }, []);
@@ -44,8 +45,8 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
     saveTimer.current = window.setTimeout(() => {
       api
         .saveSettings(next)
-        .then(() => setStatus({ ok: true, text: "Enregistré" }))
-        .catch((e) => setStatus({ ok: false, text: errorText(e) }));
+        .then(() => setStatus({ ok: true, text: t("settings.saved") }))
+        .catch((e) => setStatus({ ok: false, text: err(e) }));
     }, 400);
   };
 
@@ -58,23 +59,23 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
 
   return (
     <div className="animate-rise">
-      <PageHeader title="Paramètres" counter="enregistrement automatique">
+      <PageHeader title={t("settings.title")} counter={t("settings.autosave")}>
         {status && <span className={`dot text-xs ${status.ok ? "text-accent-2" : "text-red-300"}`}>{status.text}</span>}
       </PageHeader>
 
       <div className="grid grid-cols-[200px_1fr] gap-6">
-        <nav className="flex flex-col gap-1" aria-label="Sections des paramètres">
+        <nav className="flex flex-col gap-1" aria-label={t("settings.sections")}>
           {SECTIONS.map((s) => (
             <button
-              key={s.id}
+              key={s}
               type="button"
-              onClick={() => setSection(s.id)}
-              aria-current={section === s.id ? "true" : undefined}
+              onClick={() => setSection(s)}
+              aria-current={section === s ? "true" : undefined}
               className={`cursor-pointer rounded-xl px-3 py-2 text-left text-sm transition-colors ${
-                section === s.id ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+                section === s ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
               }`}
             >
-              {s.label}
+              {t(`settings.section.${s}`)}
             </button>
           ))}
         </nav>
@@ -82,23 +83,38 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
         <div key={section} className="flex animate-rise flex-col gap-3">
           {section === "general" && (
             <>
-              <Row title="Réduire dans la zone de notification" desc="Fermer la fenêtre garde Horizon X actif près de l'horloge (clic sur l'icône pour rouvrir).">
-                <Switch checked={settings.minimizeToTray} onChange={(v) => update({ minimizeToTray: v })} label="Réduire dans la zone de notification" />
+              <Row title={t("settings.language")} desc={t("settings.languageDesc")}>
+                <div role="group" aria-label={t("settings.language")} className="glass flex shrink-0 rounded-xl p-1">
+                  {LANGS.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      lang={l.id}
+                      onClick={() => setLang(l.id)}
+                      aria-pressed={lang === l.id}
+                      className={`cursor-pointer rounded-lg px-3 py-1 text-xs transition-colors ${
+                        lang === l.id ? "bg-white/10 text-white" : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
               </Row>
-              <Row title="Lancer avec Windows" desc="Démarre Horizon X caché dans la zone de notification à l'ouverture de session.">
-                <Switch checked={settings.startWithWindows} onChange={(v) => update({ startWithWindows: v })} label="Lancer avec Windows" />
+              <Row title={t("settings.tray")} desc={t("settings.trayDesc")}>
+                <Switch checked={settings.minimizeToTray} onChange={(v) => update({ minimizeToTray: v })} label={t("settings.tray")} />
               </Row>
-              <Row
-                title="Mode Boost au lancement d'un jeu"
-                desc="Avant chaque partie : plan Performances optimales, Mode Jeu, et fermeture des programmes listés ci-dessous."
-              >
-                <Switch checked={settings.boostOnLaunch} onChange={(v) => update({ boostOnLaunch: v })} label="Mode Boost au lancement" />
+              <Row title={t("settings.startWithWindows")} desc={t("settings.startWithWindowsDesc")}>
+                <Switch checked={settings.startWithWindows} onChange={(v) => update({ startWithWindows: v })} label={t("settings.startWithWindows")} />
+              </Row>
+              <Row title={t("settings.boostOnLaunch")} desc={t("settings.boostOnLaunchDesc")}>
+                <Switch checked={settings.boostOnLaunch} onChange={(v) => update({ boostOnLaunch: v })} label={t("settings.boostOnLaunch")} />
               </Row>
               <Card>
-                <h3 className="text-sm font-medium text-white">Programmes fermés par le Boost</h3>
+                <h3 className="text-sm font-medium text-white">{t("settings.boostProcesses")}</h3>
                 <p className="mt-1 text-xs text-zinc-400">
-                  Un nom d'exécutable par ligne (ex. <code className="text-accent-2">OneDrive.exe</code>). Ils sont fermés sans sauvegarde : n'y mettez pas
-                  un logiciel où vous travaillez.
+                  {t("settings.boostProcessesBefore")} <code className="text-accent-2">OneDrive.exe</code>
+                  {t("settings.boostProcessesAfter")}
                 </p>
                 <textarea
                   value={settings.boostCloseProcesses.join("\n")}
@@ -106,13 +122,16 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
                   onBlur={() => update({ boostCloseProcesses: settings.boostCloseProcesses.filter(Boolean) })}
                   rows={4}
                   spellCheck={false}
-                  aria-label="Programmes fermés par le Boost"
+                  aria-label={t("settings.boostProcesses")}
                   className="mt-3 w-full resize-y rounded-xl border border-white/10 bg-black/30 px-3 py-2 font-mono text-xs text-zinc-200 focus:border-accent/60 focus:outline-none"
                 />
               </Card>
-              <Row title="Assistant de configuration" desc="Rechoisir les catégories d'optimisation à appliquer.">
+              <Row title={t("settings.autoUpdate")} desc={t("settings.autoUpdateDesc")}>
+                <Switch checked={settings.autoInstallUpdates} onChange={(v) => update({ autoInstallUpdates: v })} label={t("settings.autoUpdate")} />
+              </Row>
+              <Row title={t("settings.wizard")} desc={t("settings.wizardDesc")}>
                 <button type="button" className={buttonClass} onClick={onRestartWizard}>
-                  Relancer
+                  {t("settings.wizardRestart")}
                 </button>
               </Row>
             </>
@@ -120,17 +139,11 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
 
           {section === "safety" && (
             <>
-              <Row
-                title="Point de restauration automatique"
-                desc="Avant le premier réglage système (registre HKLM, services, Nagle…) de chaque session. Nécessite le mode administrateur."
-              >
-                <Switch checked={settings.restorePointBeforeChanges} onChange={(v) => update({ restorePointBeforeChanges: v })} label="Point de restauration automatique" />
+              <Row title={t("settings.autoRestore")} desc={t("settings.autoRestoreDesc")}>
+                <Switch checked={settings.restorePointBeforeChanges} onChange={(v) => update({ restorePointBeforeChanges: v })} label={t("settings.autoRestore")} />
               </Row>
-              <Row
-                title="Sauvegarde des fichiers de jeu"
-                desc="Copie .horizon-bak avant toute modification d'options.txt, instance.cfg ou d'un fichier réécrit par l'IA."
-              >
-                <Switch checked={settings.backupGameFiles} onChange={(v) => update({ backupGameFiles: v })} label="Sauvegarde des fichiers de jeu" />
+              <Row title={t("settings.backup")} desc={t("settings.backupDesc")}>
+                <Switch checked={settings.backupGameFiles} onChange={(v) => update({ backupGameFiles: v })} label={t("settings.backup")} />
               </Row>
               <RestorePointNow />
             </>
@@ -139,32 +152,21 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
           {section === "paths" && (
             <>
               <p className="text-xs text-zinc-500">
-                Laissez vide pour la détection automatique. Utile pour une installation portable ou un dossier déplacé.
+                {t("settings.pathsHint")}
               </p>
-              <PathRow id="steam" label="Steam" placeholder="Détecté via le registre" settings={settings} update={update} />
-              {launchers.map((l) => (
-                <PathRow
-                  key={l.id}
-                  id={l.id}
-                  label={l.name}
-                  placeholder={l.dataDir ?? (l.id === "multimc" ? "Dossier de MultiMC (portable)" : "Non détecté")}
-                  detected={l.installed}
-                  settings={settings}
-                  update={update}
-                />
-              ))}
+              <PathRow id="steam" label="Steam" placeholder={t("settings.steamDetected")} settings={settings} update={update} />
             </>
           )}
 
           {section === "ai" && (
             <>
               <Card>
-                <h3 className="text-sm font-medium text-white">Fournisseurs détectés</h3>
+                <h3 className="text-sm font-medium text-white">{t("settings.providers")}</h3>
                 <p className="mt-1 text-xs text-zinc-400">
-                  Les CLI utilisent le compte déjà connecté dans votre terminal : aucune clé à saisir ici.
+                  {t("settings.providersDesc")}
                 </p>
                 <ul className="mt-3 grid grid-cols-1 gap-2 xl:grid-cols-2">
-                  {providers === null && <li className="text-xs text-zinc-500">Détection…</li>}
+                  {providers === null && <li className="text-xs text-zinc-500">{t("settings.detecting")}</li>}
                   {providers?.map((p) => (
                     <li key={p.id} className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
                       <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${p.available ? "bg-accent-2" : "bg-zinc-600"}`} />
@@ -181,9 +183,9 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
               </Card>
 
               <Card>
-                <h3 className="text-sm font-medium text-white">Clés API (cloud)</h3>
+                <h3 className="text-sm font-medium text-white">{t("settings.apiKeys")}</h3>
                 <p className="mt-1 text-xs text-zinc-400">
-                  Stockées dans le Gestionnaire d'identification Windows, jamais en clair sur le disque.
+                  {t("settings.apiKeysDesc")}
                 </p>
                 <div className="mt-3 flex flex-col gap-2">
                   {KEY_PROVIDERS.map((p) => (
@@ -193,10 +195,10 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
               </Card>
 
               <Card>
-                <h3 className="text-sm font-medium text-white">Modèles locaux</h3>
+                <h3 className="text-sm font-medium text-white">{t("settings.localModels")}</h3>
                 <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-2">
-                  <Field label="URL Ollama" value={settings.ollamaUrl} onChange={(v) => update({ ollamaUrl: v })} />
-                  <Field label="URL LM Studio" value={settings.lmstudioUrl} onChange={(v) => update({ lmstudioUrl: v })} />
+                  <Field label={t("settings.url", { name: "Ollama" })} value={settings.ollamaUrl} onChange={(v) => update({ ollamaUrl: v })} />
+                  <Field label={t("settings.url", { name: "LM Studio" })} value={settings.lmstudioUrl} onChange={(v) => update({ lmstudioUrl: v })} />
                 </div>
               </Card>
             </>
@@ -205,9 +207,9 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
           {section === "about" && (
             <Card>
               <div className="dot text-2xl text-white">Horizon X</div>
-              <p className="mt-2 text-sm text-zinc-400">Version 1.0.0 · launcher de jeux, instances Minecraft, optimiseur Windows et copilote IA.</p>
+              <p className="mt-2 text-sm text-zinc-400">{t("settings.aboutVersion", { version: "1.0.0" })}</p>
               <p className="mt-3 text-xs text-zinc-500">
-                Réglages : %APPDATA%\HorizonX\settings.json · Sauvegardes de fichiers : *.horizon-bak à côté du fichier d'origine.
+                {t("settings.aboutFiles")}
               </p>
             </Card>
           )}
@@ -260,6 +262,7 @@ function PathRow({
   settings: SettingsData;
   update: (p: Partial<SettingsData>) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="glass grid grid-cols-[180px_1fr] items-center gap-4 rounded-2xl px-5 py-3">
       <span className="flex items-center gap-2 text-sm text-white">
@@ -271,7 +274,7 @@ function PathRow({
         placeholder={placeholder}
         onChange={(e) => update({ customPaths: { ...settings.customPaths, [id]: e.target.value } })}
         spellCheck={false}
-        aria-label={`Dossier ${label}`}
+        aria-label={t("settings.folderOf", { name: label })}
         className={inputClass}
       />
     </div>
@@ -290,6 +293,8 @@ function KeyRow({
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useI18n();
+  const { err } = useFormat();
 
   const save = (v: string) => {
     setBusy(true);
@@ -300,7 +305,7 @@ function KeyRow({
         onSaved(!!v.trim());
         setValue("");
       })
-      .catch((e) => setError(errorText(e)))
+      .catch((e) => setError(err(e)))
       .finally(() => setBusy(false));
   };
 
@@ -314,18 +319,18 @@ function KeyRow({
         type="password"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder={saved ? "•••••••• clé enregistrée" : "Coller la clé API"}
+        placeholder={saved ? t("settings.keySaved") : t("settings.keyPaste")}
         autoComplete="off"
-        aria-label={`Clé API ${provider.label}`}
+        aria-label={t("settings.keyOf", { name: provider.label })}
         className={inputClass}
       />
       <div className="flex gap-2">
         <button type="button" className={primaryButtonClass} disabled={busy || !value.trim()} onClick={() => save(value)}>
-          Enregistrer
+          {t("common.save")}
         </button>
         {saved && (
           <button type="button" className={buttonClass} disabled={busy} onClick={() => save("")}>
-            Supprimer
+            {t("common.delete")}
           </button>
         )}
       </div>
@@ -336,19 +341,21 @@ function KeyRow({
 
 function RestorePointNow() {
   const [state, setState] = useState<{ busy: boolean; text?: string; ok?: boolean }>({ busy: false });
+  const { t } = useI18n();
+  const { err } = useFormat();
   const run = () => {
     setState({ busy: true });
     api
       .runAction("restore_point")
       .then((r) => setState({ busy: false, ok: true, text: r.message }))
-      .catch((e) => setState({ busy: false, ok: false, text: errorText(e) }));
+      .catch((e) => setState({ busy: false, ok: false, text: err(e) }));
   };
   return (
-    <Row title="Créer un point de restauration maintenant" desc="Windows limite la création à un point toutes les 24 h par défaut.">
+    <Row title={t("settings.restoreNow")} desc={t("settings.restoreNowDesc")}>
       <div className="flex items-center gap-3">
         {state.text && <span className={`text-xs ${state.ok ? "text-accent-2" : "text-red-300"}`}>{state.text}</span>}
         <button type="button" className={buttonClass} onClick={run} disabled={state.busy}>
-          {state.busy ? "Création…" : "Créer"}
+          {state.busy ? t("optimizer.creating") : t("settings.create")}
         </button>
       </div>
     </Row>

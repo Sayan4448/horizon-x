@@ -1,7 +1,7 @@
-//! Contexte transmis à l'IA : PC, optimisations, cibles @Jeu / @Instance et leurs fichiers de config.
+//! Contexte transmis à l'IA : PC, optimisations, cibles @Jeu et leurs fichiers de config.
 //! Les fichiers montrés à l'IA forment la seule liste qu'elle peut faire réécrire.
 
-use crate::{error::AppError, hardware, minecraft, scanner, settings, tweaks};
+use crate::{error::AppError, hardware, scanner, settings, tweaks};
 use std::{
     collections::HashSet,
     env, fs,
@@ -59,24 +59,11 @@ pub fn base() -> String {
     }
     let games: Vec<String> = scanner::scan_all().into_iter().map(|g| g.name).collect();
     ctx += &format!("\nJeux installés : {}.\n", if games.is_empty() { "aucun".into() } else { games.join(", ") });
-    let instances: Vec<String> = minecraft::instances().into_iter().map(|i| format!("{} [{}]", i.name, i.id)).collect();
-    if !instances.is_empty() {
-        ctx += &format!("Instances Minecraft (nom [ID]) : {}.\n", instances.join(", "));
-    }
     ctx
 }
 
-/// Contexte d'une cible `game:<id>` ou `instance:<id>`, avec ses fichiers de config.
+/// Contexte d'une cible `game:<id>`, avec ses fichiers de config.
 pub fn target(reference: &str) -> Result<(String, Vec<File>), AppError> {
-    if let Some(id) = reference.strip_prefix("instance:") {
-        let summary = minecraft::context_summary(id).ok_or_else(|| AppError::NotFound(format!("instance « {id} »")))?;
-        let inst = minecraft::find(id)?;
-        let files = [inst.game_dir.join("options.txt"), inst.game_dir.join(r"config\sodium-options.json")]
-            .into_iter()
-            .filter_map(|p| read_config(&p))
-            .collect();
-        return Ok((format!("Cible : instance Minecraft (ID {id}).\n{summary}"), files));
-    }
     if let Some(id) = reference.strip_prefix("game:") {
         let game = scanner::scan_all().into_iter().find(|g| g.id == id).ok_or_else(|| AppError::NotFound(format!("jeu « {id} »")))?;
         let files = game_files(&game).into_iter().filter_map(|p| read_config(&p)).collect();

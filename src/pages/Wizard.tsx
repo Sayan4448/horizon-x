@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, CATEGORIES, errorText, formatBytes, type ActionInfo, type CategoryId, type TweakState } from "../lib/api";
+import { api, CATEGORIES, type ActionInfo, type CategoryId, type TweakState } from "../lib/api";
 import { buttonClass, primaryButtonClass } from "../components/PageHeader";
 import { Icon } from "../components/Icon";
+import { useFormat } from "../components/format";
+import { useI18n } from "../lib/i18n";
 
 type Step = "welcome" | "categories" | "review" | "done";
 const STEPS: Step[] = ["welcome", "categories", "review", "done"];
@@ -28,32 +30,36 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
   const [restorePoint, setRestorePoint] = useState(true);
   const [results, setResults] = useState<{ label: string; error: string | null }[]>([]);
   const [progress, setProgress] = useState<number | null>(null);
+  const { t } = useI18n();
+  const { err, bytes, backend } = useFormat();
 
   useEffect(() => {
-    api.listTweaks().then(setTweaks).catch((e) => setLoadError(errorText(e)));
+    api.listTweaks().then(setTweaks).catch((e) => setLoadError(err(e)));
     api.listActions().then(setActions).catch(() => {});
   }, []);
 
   // Seules les optimisations encore inactives seront modifiées ; les actions de la catégorie sont lancées.
   const changes: Change[] = [
     ...tweaks
-      .filter((t) => selected.has(t.category) && !t.enabled)
-      .map((t) => ({
-        id: t.id,
-        label: t.label,
-        note: [t.needsAdmin && "admin", t.needsReboot && "redémarrage"].filter(Boolean).join(" · ") || "immédiat",
-        run: () => api.setTweak(t.id, true),
+      .filter((tw) => selected.has(tw.category) && !tw.enabled)
+      .map((tw) => ({
+        id: tw.id,
+        label: backend(`tweak.${tw.id}.label`, tw.label),
+        note:
+          [tw.needsAdmin && t("wizard.noteAdmin"), tw.needsReboot && t("wizard.noteReboot")].filter(Boolean).join(" · ") ||
+          t("wizard.noteImmediate"),
+        run: () => api.setTweak(tw.id, true),
       })),
     ...actions
       .filter((a) => a.category !== "system" && selected.has(a.category))
       .map((a) => ({
         id: a.id,
-        label: a.label,
-        note: a.sizeBytes !== null ? `${formatBytes(a.sizeBytes)} à libérer` : "action ponctuelle",
+        label: backend(`action.${a.id}.label`, a.label),
+        note: a.sizeBytes !== null ? t("optimize.toFree", { size: bytes(a.sizeBytes) }) : t("wizard.noteOneOff"),
         run: () => api.runAction(a.id),
       })),
   ];
-  const needsAdmin = tweaks.some((t) => t.needsAdmin && selected.has(t.category) && !t.enabled);
+  const needsAdmin = tweaks.some((tw) => tw.needsAdmin && selected.has(tw.category) && !tw.enabled);
 
   const toggleCategory = (id: CategoryId) =>
     setSelected((s) => {
@@ -65,12 +71,12 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
 
   const apply = async () => {
     const all: Change[] = restorePoint && elevated
-      ? [{ id: "restore_point", label: "Point de restauration", note: "", run: () => api.runAction("restore_point") }, ...changes]
+      ? [{ id: "restore_point", label: t("optimizer.restorePoint"), note: "", run: () => api.runAction("restore_point") }, ...changes]
       : changes;
     const out: { label: string; error: string | null }[] = [];
     for (const [i, c] of all.entries()) {
       setProgress(i / all.length);
-      out.push({ label: c.label, error: await c.run().then(() => null, errorText) });
+      out.push({ label: c.label, error: await c.run().then(() => null, err) });
     }
     setResults(out);
     setProgress(null);
@@ -83,8 +89,8 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
     <div className="grid h-full place-items-center p-6">
       <div key={step} className="glass w-full max-w-2xl animate-rise rounded-3xl p-8">
         <div className="mb-6 flex items-center justify-between">
-          <span className="dot text-xs text-accent-2">Assistant</span>
-          <div className="flex gap-1.5" aria-label={`Étape ${index + 1} sur ${STEPS.length}`}>
+          <span className="dot text-xs text-accent-2">{t("wizard.badge")}</span>
+          <div className="flex gap-1.5" aria-label={t("wizard.step", { n: index + 1, total: STEPS.length })}>
             {STEPS.map((s, i) => (
               <span
                 key={s}
@@ -98,16 +104,15 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
           <>
             <h1 className="dot text-5xl text-white">Horizon X</h1>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-zinc-400">
-              Tous vos jeux au même endroit, et un Windows réglé pour jouer. Choisissez les optimisations à appliquer :
-              chacune reste réversible depuis l'Optimiseur.
+              {t("wizard.intro")}
             </p>
             {loadError && <p className="mt-4 text-sm text-red-300">{loadError}</p>}
             <Footer>
               <button type="button" className={buttonClass} onClick={onDone}>
-                Passer
+                {t("wizard.skip")}
               </button>
               <button type="button" className={primaryButtonClass} onClick={() => setStep("categories")}>
-                Commencer
+                {t("wizard.start")}
               </button>
             </Footer>
           </>
@@ -115,11 +120,11 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
 
         {step === "categories" && (
           <>
-            <h2 className="dot text-2xl text-white">Catégories</h2>
+            <h2 className="dot text-2xl text-white">{t("wizard.categories")}</h2>
             <div className="mt-6 grid grid-cols-2 gap-3">
               {CATEGORIES.map((cat) => {
                 const count =
-                  tweaks.filter((t) => t.category === cat.id).length + actions.filter((a) => a.category === cat.id).length;
+                  tweaks.filter((tw) => tw.category === cat.id).length + actions.filter((a) => a.category === cat.id).length;
                 const on = selected.has(cat.id);
                 return (
                   <button
@@ -147,19 +152,19 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
                         {on ? "✓" : ""}
                       </span>
                     </div>
-                    <div className="mt-3 text-sm font-medium text-white">{cat.label}</div>
-                    <p className="mt-1 text-xs text-zinc-400">{cat.description}</p>
-                    <p className="dot mt-3 text-[10px] text-zinc-500">{count} réglages</p>
+                    <div className="mt-3 text-sm font-medium text-white">{t(`category.${cat.id}.label`)}</div>
+                    <p className="mt-1 text-xs text-zinc-400">{t(`category.${cat.id}.description`)}</p>
+                    <p className="dot mt-3 text-[10px] text-zinc-500">{t("wizard.settingsCount", { n: count })}</p>
                   </button>
                 );
               })}
             </div>
             <Footer>
               <button type="button" className={buttonClass} onClick={() => setStep("welcome")}>
-                Retour
+                {t("wizard.back")}
               </button>
               <button type="button" className={primaryButtonClass} onClick={() => setStep("review")}>
-                Continuer
+                {t("wizard.continue")}
               </button>
             </Footer>
           </>
@@ -167,9 +172,9 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
 
         {step === "review" && (
           <>
-            <h2 className="dot text-2xl text-white">Récapitulatif</h2>
+            <h2 className="dot text-2xl text-white">{t("wizard.review")}</h2>
             {changes.length === 0 ? (
-              <p className="mt-4 text-sm text-zinc-400">Tout est déjà actif dans ces catégories. Rien à modifier.</p>
+              <p className="mt-4 text-sm text-zinc-400">{t("wizard.nothing")}</p>
             ) : (
               <ul className="mt-6 flex max-h-72 flex-col gap-2 overflow-y-auto pr-1">
                 {changes.map((c) => (
@@ -183,9 +188,9 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
 
             {needsAdmin && elevated === false && (
               <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3">
-                <p className="text-xs text-amber-200/80">Certains réglages exigent les droits administrateur.</p>
+                <p className="text-xs text-amber-200/80">{t("wizard.needsAdmin")}</p>
                 <button type="button" className={buttonClass} onClick={onElevate}>
-                  Relancer en admin
+                  {t("common.relaunchAdmin")}
                 </button>
               </div>
             )}
@@ -197,7 +202,7 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
                   onChange={(e) => setRestorePoint(e.target.checked)}
                   className="size-4 accent-[var(--color-accent)]"
                 />
-                Créer un point de restauration avant (recommandé)
+                {t("wizard.restorePoint")}
               </label>
             )}
 
@@ -209,7 +214,7 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
 
             <Footer>
               <button type="button" className={buttonClass} onClick={() => setStep("categories")} disabled={progress !== null}>
-                Retour
+                {t("wizard.back")}
               </button>
               <button
                 type="button"
@@ -217,7 +222,7 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
                 onClick={changes.length ? apply : () => setStep("done")}
                 disabled={progress !== null}
               >
-                {progress !== null ? "Application…" : changes.length ? `Appliquer (${changes.length})` : "Continuer"}
+                {progress !== null ? t("optimize.applying") : changes.length ? t("wizard.apply", { n: changes.length }) : t("wizard.continue")}
               </button>
             </Footer>
           </>
@@ -225,7 +230,7 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
 
         {step === "done" && (
           <>
-            <h2 className="dot text-2xl text-white">Terminé</h2>
+            <h2 className="dot text-2xl text-white">{t("wizard.done")}</h2>
             <ul className="mt-6 flex max-h-72 flex-col gap-2 overflow-y-auto pr-1">
               {results.map((r) => (
                 <li key={r.label} className="flex items-center justify-between gap-4 text-sm">
@@ -236,12 +241,12 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
             </ul>
             {results.some((r) => r.error) && (
               <p className="mt-4 text-xs text-zinc-500">
-                Les réglages en échec peuvent être réessayés depuis l'Optimiseur, en mode administrateur.
+                {t("wizard.retryHint")}
               </p>
             )}
             <Footer>
               <button type="button" className={primaryButtonClass} onClick={onDone}>
-                Ouvrir le launcher
+                {t("wizard.openLauncher")}
               </button>
             </Footer>
           </>

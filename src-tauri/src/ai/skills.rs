@@ -5,20 +5,18 @@ use serde::Serialize;
 
 const SOURCES: &[(&str, &str)] = &[
     ("game-optimizer", include_str!("../../skills/skill-game-optimizer.md")),
-    ("mc-cleaner", include_str!("../../skills/skill-mc-cleaner.md")),
     ("pc-cleaner", include_str!("../../skills/skill-pc-cleaner.md")),
     ("hardware-advisor", include_str!("../../skills/skill-hardware-advisor.md")),
     ("crash-debugger", include_str!("../../skills/skill-crash-debugger.md")),
 ];
 
 /// Consigne commune à toutes les conversations.
-pub const BASE_PROMPT: &str = "Tu es le copilote technique intégré à Horizon X, une application Windows qui lance les jeux, gère les instances Minecraft et optimise le PC.
+pub const BASE_PROMPT: &str = "Tu es le copilote technique intégré à Horizon X, une application Windows qui lance les jeux et optimise le PC.
 Réponds dans la langue de l'utilisateur (français par défaut), de façon concise et concrète, en Markdown simple (titres, listes, gras, `code`).
 Tu n'exécutes rien toi-même et n'utilises aucun outil : tu proposes, l'utilisateur valide d'un clic.
 Jetons d'action (chacun seul sur sa ligne, uniquement avec des ID présents dans le contexte) :
 - [[tweak:ID]] : interrupteur d'une optimisation Windows.
 - [[action:ID]] : bouton d'une action (nettoyage, DNS…).
-- [[mc-optimize:ID_INSTANCE]] : ouvre l'optimiseur d'une instance Minecraft.
 - [[amazon:RECHERCHE]] : lien de recherche Amazon.fr pour une pièce.
 Pour proposer la réécriture d'un fichier listé dans « Fichiers », renvoie son contenu complet dans un bloc ```file:CHEMIN_EXACT``` ; tout autre chemin sera refusé.";
 
@@ -62,7 +60,7 @@ mod tests {
     #[test]
     fn every_skill_has_header_and_prompt() {
         let skills = all();
-        assert_eq!(skills.len(), 5);
+        assert_eq!(skills.len(), 4);
         for s in skills {
             assert!(!s.name.is_empty() && !s.description.is_empty() && s.prompt.len() > 100, "{}", s.id);
             assert!(!s.prompt.starts_with("---"));

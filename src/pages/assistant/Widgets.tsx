@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { api, errorText, formatBytes, type ActionInfo, type Instance, type InstanceReport, type TweakState } from "../../lib/api";
+import { api, type ActionInfo, type TweakState } from "../../lib/api";
 import { Switch } from "../../components/Switch";
+import { useFormat } from "../../components/format";
+import { useI18n } from "../../lib/i18n";
 
 const card = "rounded-xl border border-accent/30 bg-accent/10 px-4 py-3";
 const smallBtn =
@@ -12,12 +14,13 @@ const accentBtn =
 function useRun() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const { err } = useFormat();
   const run = (task: () => Promise<string>) => {
     setBusy(true);
     setResult(null);
     task()
       .then((text) => setResult({ ok: true, text }))
-      .catch((e) => setResult({ ok: false, text: errorText(e) }))
+      .catch((e) => setResult({ ok: false, text: err(e) }))
       .finally(() => setBusy(false));
   };
   const feedback = result && (
@@ -29,10 +32,11 @@ function useRun() {
 /** Bouton à deux temps : « Confirmer » / « Annuler » avant d'agir. */
 function ConfirmButton({ label, confirm, busy, onConfirm }: { label: string; confirm?: string; busy: boolean; onConfirm: () => void }) {
   const [asking, setAsking] = useState(false);
+  const { t } = useI18n();
   if (!asking)
     return (
       <button type="button" className={accentBtn} disabled={busy} onClick={() => setAsking(true)}>
-        {busy ? "En cours…" : label}
+        {busy ? t("common.inProgress") : label}
       </button>
     );
   return (
@@ -46,10 +50,10 @@ function ConfirmButton({ label, confirm, busy, onConfirm }: { label: string; con
           onConfirm();
         }}
       >
-        Confirmer
+        {t("common.confirm")}
       </button>
       <button type="button" className={smallBtn} onClick={() => setAsking(false)}>
-        Annuler
+        {t("common.cancel")}
       </button>
     </span>
   );
@@ -70,8 +74,10 @@ function Row({ title, sub, children }: { title: string; sub?: ReactNode; childre
 export function TweakToggle({ id, tweaks, onChange }: { id: string; tweaks: TweakState[]; onChange: (t: TweakState) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const tweak = tweaks.find((t) => t.id === id);
-  if (!tweak) return <div className="text-xs text-zinc-500">Optimisation inconnue : {id}</div>;
+  const { t } = useI18n();
+  const { err, backend } = useFormat();
+  const tweak = tweaks.find((tw) => tw.id === id);
+  if (!tweak) return <div className="text-xs text-zinc-500">{t("assistant.unknownTweak", { id })}</div>;
 
   const toggle = (enabled: boolean) => {
     setBusy(true);
@@ -79,15 +85,19 @@ export function TweakToggle({ id, tweaks, onChange }: { id: string; tweaks: Twea
     api
       .setTweak(id, enabled)
       .then(onChange)
-      .catch((e) => setError(errorText(e)))
+      .catch((e) => setError(err(e)))
       .finally(() => setBusy(false));
   };
 
-  const flags = [tweak.needsAdmin && "admin", tweak.needsReboot && "redémarrage requis"].filter(Boolean).join(" · ");
+  const flags = [tweak.needsAdmin && t("wizard.noteAdmin"), tweak.needsReboot && t("assistant.rebootRequired")].filter(Boolean).join(" · ");
+  const label = backend(`tweak.${tweak.id}.label`, tweak.label);
   return (
     <div className={card}>
-      <Row title={tweak.label} sub={error ? <span className="text-red-300">{error}</span> : flags || tweak.description}>
-        <Switch checked={tweak.enabled} onChange={toggle} disabled={busy} label={tweak.label} />
+      <Row
+        title={label}
+        sub={error ? <span className="text-red-300">{error}</span> : flags || backend(`tweak.${tweak.id}.description`, tweak.description)}
+      >
+        <Switch checked={tweak.enabled} onChange={toggle} disabled={busy} label={label} />
       </Row>
     </div>
   );
@@ -95,24 +105,30 @@ export function TweakToggle({ id, tweaks, onChange }: { id: string; tweaks: Twea
 
 export function ActionButton({ id, actions }: { id: string; actions: ActionInfo[] }) {
   const { busy, run, feedback } = useRun();
+  const { t } = useI18n();
+  const { bytes, backend } = useFormat();
   const info = actions.find((a) => a.id === id);
-  const label = info?.label ?? id;
+  const label = info ? backend(`action.${id}.label`, info.label) : id;
   const go = () =>
     run(() =>
-      api.runAction(id).then((r) => (r.freedBytes ? `${r.message} (${formatBytes(r.freedBytes)} libérés)` : r.message)),
+      api.runAction(id).then((r) => (r.freedBytes ? t("assistant.freed", { message: r.message, size: bytes(r.freedBytes) }) : r.message)),
     );
   const cleanup = info?.category === "cleanup" || /clean|temp|cache/i.test(id);
-  const sub = [info?.description, info?.sizeBytes ? `≈ ${formatBytes(info.sizeBytes)}` : null, info?.needsAdmin ? "admin" : null]
+  const sub = [
+    info && backend(`action.${id}.description`, info.description),
+    info?.sizeBytes ? `≈ ${bytes(info.sizeBytes)}` : null,
+    info?.needsAdmin ? t("wizard.noteAdmin") : null,
+  ]
     .filter(Boolean)
     .join(" · ");
   return (
     <div className={card}>
       <Row title={label} sub={sub || undefined}>
         {cleanup ? (
-          <ConfirmButton label="Nettoyer" confirm="Suppression définitive." busy={busy} onConfirm={go} />
+          <ConfirmButton label={t("optimizer.clean")} confirm={t("assistant.permanentDelete")} busy={busy} onConfirm={go} />
         ) : (
           <button type="button" className={accentBtn} disabled={busy} onClick={go}>
-            {busy ? "En cours…" : "Exécuter"}
+            {busy ? t("common.inProgress") : t("assistant.execute")}
           </button>
         )}
       </Row>
@@ -121,68 +137,19 @@ export function ActionButton({ id, actions }: { id: string; actions: ActionInfo[
   );
 }
 
-export function McOptimize({ id, instances }: { id: string; instances: Instance[] }) {
-  const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState<InstanceReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const instance = instances.find((i) => i.id === id);
-  const analyze = () => {
-    setBusy(true);
-    setError(null);
-    api
-      .mcAnalyze(id)
-      .then(setReport)
-      .catch((e) => setError(errorText(e)))
-      .finally(() => setBusy(false));
-  };
-  const junk = report?.junk.reduce((n, j) => n + j.size, 0) ?? 0;
-  return (
-    <div className={card}>
-      <Row
-        title={`Optimiser ${instance?.name ?? "l'instance Minecraft"}`}
-        sub={instance ? [instance.loader, instance.mcVersion, `${instance.modsCount} mods`].filter(Boolean).join(" · ") : id}
-      >
-        <button type="button" className={accentBtn} disabled={busy} onClick={analyze}>
-          {busy ? "Analyse…" : report ? "Réanalyser" : "Voir le résumé"}
-        </button>
-      </Row>
-      {error && <div className="mt-2 text-xs text-red-300">{error}</div>}
-      {report && (
-        <ul className="mt-3 space-y-1 border-t border-white/10 pt-3 text-xs text-zinc-300">
-          <li>
-            {report.mods.length} mods ({report.mods.filter((m) => !m.enabled).length} désactivés)
-          </li>
-          {report.perfMissing.length > 0 && <li>Mods de perf manquants : {report.perfMissing.map((m) => m.name).join(", ")}</li>}
-          {report.options.length > 0 && <li>{report.options.length} réglages options.txt à ajuster</li>}
-          {junk > 0 && <li>{formatBytes(junk)} de fichiers inutiles (caches, crash-reports)</li>}
-          {report.memoryMb !== null && report.memoryMb !== report.recommendedMemoryMb && (
-            <li>
-              Mémoire : {report.memoryMb} Mo → {report.recommendedMemoryMb} Mo conseillés
-            </li>
-          )}
-          {report.issues.map((issue) => (
-            <li key={issue} className="text-amber-300">
-              {issue}
-            </li>
-          ))}
-          <li className="pt-1 text-zinc-500">Pour appliquer : Bibliothèque › Minecraft › {instance?.name ?? "l'instance"} › Optimiser.</li>
-        </ul>
-      )}
-    </div>
-  );
-}
-
 export function AmazonSearch({ query }: { query: string }) {
   const [error, setError] = useState<string | null>(null);
+  const { t } = useI18n();
+  const { err } = useFormat();
   const open = () => {
     setError(null);
-    api.openUrl(`https://www.amazon.fr/s?k=${encodeURIComponent(query)}`).catch((e) => setError(errorText(e)));
+    api.openUrl(`https://www.amazon.fr/s?k=${encodeURIComponent(query)}`).catch((e) => setError(err(e)));
   };
   return (
     <div className={card}>
-      <Row title={query} sub="Prix et gains = estimations de l'IA, à vérifier.">
+      <Row title={query} sub={t("assistant.amazonHint")}>
         <button type="button" className={smallBtn} onClick={open}>
-          Voir sur Amazon.fr ↗
+          {t("assistant.amazonOpen")}
         </button>
       </Row>
       {error && <div className="mt-2 text-xs text-red-300">{error}</div>}
@@ -192,6 +159,7 @@ export function AmazonSearch({ query }: { query: string }) {
 
 export function FileProposal({ path, content }: { path: string; content: string }) {
   const { busy, run, feedback } = useRun();
+  const { t } = useI18n();
   const lines = content.split("\n").length;
   return (
     <div className="rounded-xl border border-accent-2/30 bg-accent-2/5">
@@ -203,7 +171,7 @@ export function FileProposal({ path, content }: { path: string; content: string 
           <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>
             {path}
           </span>
-          <span className="shrink-0 text-[11px] text-zinc-500">{lines} lignes</span>
+          <span className="shrink-0 text-[11px] text-zinc-500">{t("assistant.lines", { n: lines })}</span>
         </summary>
         <pre className="mx-4 mb-3 max-h-80 overflow-auto rounded-lg bg-black/40 p-3 font-mono text-xs leading-relaxed text-zinc-200">
           <code>{content}</code>
@@ -211,8 +179,8 @@ export function FileProposal({ path, content }: { path: string; content: string 
       </details>
       <div className="border-t border-white/10 px-4 py-3">
         <ConfirmButton
-          label="Appliquer au fichier"
-          confirm="Remplacer le fichier (copie .horizon-bak conservée) ?"
+          label={t("assistant.applyFile")}
+          confirm={t("assistant.applyFileConfirm")}
           busy={busy}
           onConfirm={() => run(() => api.aiWriteFile(path, content))}
         />

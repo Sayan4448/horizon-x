@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   api,
-  errorText,
   type ActionInfo,
   type Attachment,
   type ChatMessage,
-  type Instance,
   type Provider,
   type Settings,
   type Skill,
@@ -15,35 +13,20 @@ import { PageHeader, buttonClass } from "../components/PageHeader";
 import { Markdown, type TokenKind } from "../components/Markdown";
 import { ProviderPicker } from "./assistant/ProviderPicker";
 import { Composer, type Target } from "./assistant/Composer";
-import { ActionButton, AmazonSearch, FileProposal, McOptimize, TweakToggle } from "./assistant/Widgets";
+import { ActionButton, AmazonSearch, FileProposal, TweakToggle } from "./assistant/Widgets";
 import { dataUrl, isImage, readAttachments } from "./assistant/files";
+import { useFormat } from "../components/format";
+import { useI18n, type MessageKey } from "../lib/i18n";
 
 const PROVIDER_KEY = "aiProvider";
-const SUGGESTIONS = [
-  "Quelles optimisations activer pour mon PC ?",
-  "Comment gagner des FPS sur mes jeux installés ?",
-  "Mon PC est-il assez puissant pour jouer en 1440p ?",
-];
+const SUGGESTIONS: MessageKey[] = ["assistant.suggestion1", "assistant.suggestion2", "assistant.suggestion3"];
 
 /** Ce qu'un skill attend pour bien travailler, et la consigne par défaut si la saisie est vide. */
-const SKILL_GUIDE: Record<string, { needs?: "game" | "instance" | "file"; hint?: string; prompt: string }> = {
-  "game-optimizer": {
-    needs: "game",
-    hint: "Cible un jeu avec @ : l'optimiseur lit ses fichiers de config pour les réécrire.",
-    prompt: "Optimise ce jeu pour maximiser les FPS.",
-  },
-  "mc-cleaner": {
-    needs: "instance",
-    hint: "Cible une instance Minecraft avec @ pour que l'IA analyse ses mods.",
-    prompt: "Analyse cette instance et dis-moi quoi nettoyer.",
-  },
-  "crash-debugger": {
-    needs: "file",
-    hint: "Joins le crash-report, le log ou une capture de l'erreur (trombone, glisser-déposer ou Ctrl+V).",
-    prompt: "Trouve la cause de ce crash et le correctif.",
-  },
-  "pc-cleaner": { prompt: "Fais le point sur ce que je peux nettoyer sur mon PC." },
-  "hardware-advisor": { prompt: "Quels upgrades me conseilles-tu pour ma config ?" },
+const SKILL_GUIDE: Record<string, { needs?: "game" | "file"; hint?: MessageKey; prompt: MessageKey }> = {
+  "game-optimizer": { needs: "game", hint: "assistant.skill.gameOptimizer.hint", prompt: "assistant.skill.gameOptimizer.prompt" },
+  "crash-debugger": { needs: "file", hint: "assistant.skill.crashDebugger.hint", prompt: "assistant.skill.crashDebugger.prompt" },
+  "pc-cleaner": { prompt: "assistant.skill.pcCleaner.prompt" },
+  "hardware-advisor": { prompt: "assistant.skill.hardwareAdvisor.prompt" },
 };
 
 export function Assistant() {
@@ -55,7 +38,6 @@ export function Assistant() {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [tweaks, setTweaks] = useState<TweakState[]>([]);
   const [actions, setActions] = useState<ActionInfo[]>([]);
-  const [instances, setInstances] = useState<Instance[]>([]);
   const [targets, setTargets] = useState<Target[] | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -70,6 +52,8 @@ export function Assistant() {
   const dragDepth = useRef(0);
   const conversation = useRef(0);
   const endRef = useRef<HTMLDivElement>(null);
+  const { t, lang } = useI18n();
+  const { err } = useFormat();
 
   useEffect(() => {
     api
@@ -79,24 +63,18 @@ export function Assistant() {
         // Fournisseur mémorisé indisponible : premier disponible.
         setProvider((p) => (list.some((x) => x.id === p && x.available) ? p : (list.find((x) => x.available)?.id ?? p)));
       })
-      .catch((e) => setError(errorText(e)));
+      .catch((e) => setError(err(e)));
     api.getSettings().then(setSettings).catch(() => {});
     api.aiSkills().then(setSkills).catch(() => {});
     api.listTweaks().then(setTweaks).catch(() => {});
     api.listActions().then(setActions).catch(() => {});
-    // Cibles « @ » : jeux et instances, chacun peut échouer seul.
-    Promise.all([api.scanGames().catch(() => []), api.mcInstances().catch(() => [])]).then(([games, insts]) => {
-      setInstances(insts);
-      setTargets([
-        ...games.map((g): Target => ({ key: `game:${g.id}`, kind: "game", label: g.name, sub: g.store === "steam" ? "Steam" : "Epic" })),
-        ...insts.map((i): Target => ({
-          key: `instance:${i.id}`,
-          kind: "instance",
-          label: i.name,
-          sub: [i.loader, i.mcVersion].filter(Boolean).join(" ") || i.launcher,
-        })),
-      ]);
-    });
+    // Cibles « @ » : les jeux installés.
+    api
+      .scanGames()
+      .catch(() => [])
+      .then((games) =>
+        setTargets(games.map((g): Target => ({ key: `game:${g.id}`, kind: "game", label: g.name, sub: g.store === "steam" ? "Steam" : "Epic" }))),
+      );
   }, []);
 
   const current = providers?.find((p) => p.id === provider);
@@ -110,7 +88,7 @@ export function Assistant() {
     api
       .aiModels(provider)
       .then((list) => live && setModels(list))
-      .catch((e) => live && setModelsError(errorText(e)));
+      .catch((e) => live && setModelsError(err(e)));
     return () => {
       live = false;
     };
@@ -136,12 +114,12 @@ export function Assistant() {
         const next = { ...s, aiModels };
         return api.saveSettings(next).then(() => setSettings(next));
       })
-      .catch((e) => setNotice(`Modèle non enregistré : ${errorText(e)}`));
+      .catch((e) => setNotice(t("assistant.modelNotSaved", { error: err(e) })));
   };
 
   const addFiles = (files: File[]) => {
     if (!files.length) return;
-    readAttachments(files).then(({ added, errors }) => {
+    readAttachments(files, lang).then(({ added, errors }) => {
       setAttachments((a) => [...a, ...added]);
       setNotice(errors.length ? errors.join(" ") : null);
     });
@@ -154,13 +132,14 @@ export function Assistant() {
     api
       .aiAsk({ provider, messages: history, skill, refs: refs.map((r) => r.key) })
       .then((answer) => id === conversation.current && setMessages((m) => [...m, { role: "assistant", text: answer }]))
-      .catch((e) => id === conversation.current && setError(errorText(e)))
+      .catch((e) => id === conversation.current && setError(err(e)))
       .finally(() => id === conversation.current && setPending(false));
   };
 
   const guide = skill ? SKILL_GUIDE[skill] : undefined;
+  const guidePrompt = guide && t(guide.prompt);
   const send = (preset?: string) => {
-    const text = (preset ?? input).trim() || guide?.prompt || (attachments.length ? "Analyse ces fichiers." : "");
+    const text = (preset ?? input).trim() || guidePrompt || (attachments.length ? t("assistant.analyzeFiles") : "");
     if (!text || pending || !current?.available) return;
     const next: ChatMessage[] = [...messages, { role: "user", text, ...(attachments.length ? { attachments } : {}) }];
     setMessages(next);
@@ -185,29 +164,26 @@ export function Assistant() {
   const missing =
     guide?.needs === "game"
       ? !refs.some((r) => r.kind === "game")
-      : guide?.needs === "instance"
-        ? !refs.some((r) => r.kind === "instance")
-        : guide?.needs === "file"
-          ? !attachments.length && !messages.some((m) => m.attachments?.length)
-          : false;
+      : guide?.needs === "file"
+        ? !attachments.length && !messages.some((m) => m.attachments?.length)
+        : false;
 
   const renderToken = (kind: TokenKind, value: string) => {
-    if (kind === "tweak") return <TweakToggle id={value} tweaks={tweaks} onChange={(t) => setTweaks((ts) => ts.map((x) => (x.id === t.id ? t : x)))} />;
+    if (kind === "tweak") return <TweakToggle id={value} tweaks={tweaks} onChange={(tw) => setTweaks((ts) => ts.map((x) => (x.id === tw.id ? tw : x)))} />;
     if (kind === "action") return <ActionButton id={value} actions={actions} />;
-    if (kind === "mc-optimize") return <McOptimize id={value} instances={instances} />;
     return <AmazonSearch query={value} />;
   };
 
   const isFileDrag = (e: DragEvent) => e.dataTransfer.types.includes("Files");
-  const label = current ? `${current.label}${wantsModels && settings?.aiModels[provider] ? ` · ${settings.aiModels[provider]}` : ""}` : "L'IA";
+  const label = current ? `${current.label}${wantsModels && settings?.aiModels[provider] ? ` · ${settings.aiModels[provider]}` : ""}` : t("assistant.theAi");
 
   return (
     <div className="flex h-full animate-rise flex-col">
-      <PageHeader title="Assistant IA" counter="copilote technique : jeux, Minecraft, Windows">
+      <PageHeader title={t("assistant.title")} counter={t("assistant.subtitle")}>
         <div className="flex items-center gap-2">
           {messages.length > 0 && (
             <button type="button" onClick={reset} className={`${buttonClass} whitespace-nowrap`}>
-              Nouvelle conversation
+              {t("assistant.newConversation")}
             </button>
           )}
           <ProviderPicker
@@ -249,7 +225,7 @@ export function Assistant() {
       >
         {dragging && (
           <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-3xl bg-accent-2/10 backdrop-blur-sm">
-            <div className="dot text-lg text-accent-2">Dépose tes fichiers ici</div>
+            <div className="dot text-lg text-accent-2">{t("assistant.dropHere")}</div>
           </div>
         )}
 
@@ -257,10 +233,9 @@ export function Assistant() {
           {messages.length === 0 && !pending && (
             <div className="grid h-full place-items-center">
               <div className="max-w-md text-center">
-                <div className="dot text-3xl text-white">Salut.</div>
+                <div className="dot text-3xl text-white">{t("assistant.hello")}</div>
                 <p className="mt-3 text-sm text-zinc-400">
-                  Je connais ta config, tes jeux et tes instances Minecraft. Cible-les avec @, joins un log ou une capture, ou lance une
-                  action rapide. Je réponds avec {current?.label ?? "l'IA choisie"}.
+                  {t("assistant.intro", { ai: current?.label ?? t("assistant.chosenAi") })}
                 </p>
                 <div className="mt-6 flex flex-col gap-2">
                   {SUGGESTIONS.map((s) => (
@@ -268,15 +243,15 @@ export function Assistant() {
                       key={s}
                       type="button"
                       disabled={!current?.available}
-                      onClick={() => send(s)}
+                      onClick={() => send(t(s))}
                       className="cursor-pointer rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:border-accent/40 hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      {s}
+                      {t(s)}
                     </button>
                   ))}
                 </div>
                 {providers && !current?.available && (
-                  <p className="mt-4 text-xs text-amber-300/90">Aucune IA disponible : installe une CLI, lance Ollama/LM Studio ou ajoute une clé dans Paramètres.</p>
+                  <p className="mt-4 text-xs text-amber-300/90">{t("assistant.noAiHint")}</p>
                 )}
               </div>
             </div>
@@ -311,21 +286,21 @@ export function Assistant() {
               <div
                 className="flex w-fit animate-rise items-center gap-1.5 rounded-2xl rounded-bl-md border border-white/10 bg-white/[0.04] px-4 py-3"
                 role="status"
-                aria-label="Réponse en cours"
+                aria-label={t("assistant.answering")}
               >
                 {[0, 1, 2].map((d) => (
                   <span key={d} className="size-2 animate-pulse-dot rounded-full bg-accent" style={{ animationDelay: `${d * 0.2}s` }} />
                 ))}
-                <span className="dot ml-2 text-[11px] text-zinc-400">{label} réfléchit</span>
+                <span className="dot ml-2 text-[11px] text-zinc-400">{t("assistant.thinking", { name: label })}</span>
               </div>
             )}
             {error && (
               <div className="max-w-[85%] rounded-2xl border border-red-400/20 bg-red-500/10 px-4 py-3" role="alert">
-                <div className="text-xs font-medium text-red-200">{current?.label ?? "L'IA"} n'a pas pu répondre</div>
+                <div className="text-xs font-medium text-red-200">{t("assistant.failed", { name: current?.label ?? t("assistant.theAi") })}</div>
                 <p className="mt-1 text-xs whitespace-pre-wrap text-red-300">{error}</p>
                 {messages.at(-1)?.role === "user" && (
                   <button type="button" onClick={() => ask(messages)} className="mt-2 cursor-pointer text-xs text-red-100 underline underline-offset-2">
-                    Réessayer
+                    {t("assistant.retry")}
                   </button>
                 )}
               </div>
@@ -342,21 +317,21 @@ export function Assistant() {
           onRemoveAttachment={(i) => setAttachments((a) => a.filter((_, j) => j !== i))}
           onAddFiles={addFiles}
           refs={refs}
-          onAddRef={(t) => setRefs((r) => [...r, t])}
+          onAddRef={(target) => setRefs((r) => [...r, target])}
           onRemoveRef={(key) => setRefs((r) => r.filter((x) => x.key !== key))}
           targets={targets}
           skills={skills}
           skill={skill}
           onSkill={setSkill}
-          hint={missing ? (guide?.hint ?? null) : null}
+          hint={missing && guide?.hint ? t(guide.hint) : null}
           placeholder={
             !providers
-              ? "Détection des IA…"
+              ? t("assistant.detecting")
               : current?.available
-                ? guide
-                  ? `${guide.prompt} (Entrée pour lancer)`
-                  : `Écrire à ${current.label}…`
-                : "Aucune IA disponible"
+                ? guidePrompt
+                  ? t("assistant.enterToRun", { prompt: guidePrompt })
+                  : t("assistant.writeTo", { name: current.label })
+                : t("assistant.noAi")
           }
           canSend={!pending && !!current?.available && !!(input.trim() || attachments.length || guide)}
           onSend={() => send()}

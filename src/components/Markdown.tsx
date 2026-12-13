@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type TokenKind = "tweak" | "action" | "mc-optimize" | "amazon";
+export type TokenKind = "tweak" | "action" | "amazon";
 
 interface Props {
   text: string;
@@ -10,7 +10,7 @@ interface Props {
   renderFile?: (path: string, content: string) => ReactNode;
 }
 
-const TOKEN = /^\[\[(tweak|action|mc-optimize|amazon):(.+)\]\]$/;
+const TOKEN = /^\[\[(tweak|action|amazon):(.+)\]\]$/;
 
 /** Markdown minimal (titres, listes, gras, italique, code, blocs ```) rendu en éléments React :
  *  jamais de HTML brut. */

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { useI18n } from "../lib/i18n";
+import { api } from "../lib/api";
 
 const RECHECK_MS = 6 * 60 * 60 * 1000;
 
@@ -12,23 +13,29 @@ type State =
   | { kind: "installing"; update: Update }
   | { kind: "error"; update: Update; message: string };
 
-/** Pastille de mise à jour de la titlebar : vérifie les Releases GitHub au démarrage puis toutes les 6 h. */
+/** Pastille de mise à jour de la titlebar : vérifie les Releases GitHub au démarrage puis toutes les 6 h.
+ *  Avec « Mises à jour automatiques », une version trouvée au démarrage s'installe sans clic. */
 export function UpdateBadge() {
   const { t } = useI18n();
   const [state, setState] = useState<State>({ kind: "idle" });
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const installRef = useRef<((update: Update) => void) | null>(null);
 
   useEffect(() => {
-    const run = () =>
+    const run = (atStartup: boolean) =>
       check()
-        .then((update) => {
-          if (update) setState((s) => (s.kind === "idle" ? { kind: "available", update } : s));
+        .then(async (update) => {
+          if (!update) return;
+          setState((s) => (s.kind === "idle" ? { kind: "available", update } : s));
+          // Installation sans clic seulement au démarrage : jamais au milieu d'une utilisation.
+          const auto = atStartup && (await api.getSettings().then((x) => x.autoInstallUpdates).catch(() => false));
+          if (auto) installRef.current?.(update);
         })
         // Hors ligne ou dépôt sans release : pas de pastille, on réessaiera plus tard.
         .catch(() => {});
-    run();
-    const id = window.setInterval(run, RECHECK_MS);
+    run(true);
+    const id = window.setInterval(() => run(false), RECHECK_MS);
     return () => window.clearInterval(id);
   }, []);
 
@@ -46,10 +53,7 @@ export function UpdateBadge() {
     };
   }, [open]);
 
-  if (state.kind === "idle") return null;
-  const { update } = state;
-
-  const install = async () => {
+  const installUpdate = async (update: Update) => {
     let total = 0;
     let done = 0;
     setState({ kind: "downloading", update, percent: 0 });
@@ -67,6 +71,11 @@ export function UpdateBadge() {
       setState({ kind: "error", update, message: String(e) });
     }
   };
+  installRef.current = installUpdate;
+
+  if (state.kind === "idle") return null;
+  const { update } = state;
+  const install = () => installUpdate(update);
 
   const busy = state.kind === "downloading" || state.kind === "installing";
   const label =

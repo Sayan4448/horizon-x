@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { api, errorText, formatBytes, type Live, type Specs as SpecsData } from "../lib/api";
+import { api, type Live, type Specs as SpecsData } from "../lib/api";
 import { PageHeader } from "../components/PageHeader";
 import { Sparkline } from "../components/Sparkline";
 import { usePoll } from "./specs/usePoll";
 import { Diagnostic } from "./specs/Diagnostic";
-import { Bar, Card, Stats, formatUptime, gb } from "./specs/ui";
+import { Bar, Card, Stats, formatUptime, gb as toGb } from "./specs/ui";
+import { useFormat } from "../components/format";
+import { useI18n } from "../lib/i18n";
 
 const HISTORY = 60;
 
@@ -24,6 +26,10 @@ export function Specs() {
   const [live, setLive] = useState<Live | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [history, setHistory] = useState<History>({ cpu: [], gpu: [], ram: [], vram: [] });
+  const { t, lang } = useI18n();
+  const { err, bytes: formatBytes, num, gb: gbUnitText } = useFormat();
+  const gb = (b: number) => toGb(b, lang);
+  const pct = (v: number) => t("common.percent", { value: num(v) });
 
   useEffect(() => {
     api
@@ -32,7 +38,7 @@ export function Specs() {
         setSpecs(s);
         setLoadedAt(Date.now());
       })
-      .catch((e) => setError(errorText(e)));
+      .catch((e) => setError(err(e)));
   }, []);
 
   usePoll(
@@ -48,7 +54,7 @@ export function Specs() {
         vram: l.vramUsedBytes === null ? h.vram : push(h.vram, l.vramUsedBytes),
       }));
     },
-    (e) => setLiveError(errorText(e)),
+    (e) => setLiveError(err(e)),
   );
 
   if (error) return <p className="glass rounded-xl px-4 py-3 text-sm text-red-300">{error}</p>;
@@ -69,10 +75,10 @@ export function Specs() {
 
   return (
     <div className="animate-rise">
-      <PageHeader title="Specs & monitoring" counter={`${specs.host} · allumé depuis ${formatUptime(uptime)}`}>
+      <PageHeader title={t("specs.title")} counter={t("specs.counter", { host: specs.host, uptime: formatUptime(uptime, lang) })}>
         <span className="dot flex items-center gap-2 text-[11px] text-zinc-500">
           <span className={`size-1.5 rounded-full ${live && !liveError ? "animate-pulse-dot bg-accent-2" : "bg-zinc-600"}`} />
-          {liveError ? "monitoring indisponible" : "temps réel"}
+          {liveError ? t("specs.liveUnavailable") : t("specs.realtime")}
         </span>
       </PageHeader>
 
@@ -80,41 +86,41 @@ export function Specs() {
 
       <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <LiveCard
-          label="Processeur"
-          value={live ? Math.round(live.cpuPercent).toString() : "—"}
+          label={t("specs.cpu")}
+          value={live ? num(live.cpuPercent) : "—"}
           unit="%"
-          sub={live?.cpuMhz ? `${(live.cpuMhz / 1000).toFixed(2)} GHz` : undefined}
+          sub={live?.cpuMhz ? `${num(live.cpuMhz / 1000, 2)} GHz` : undefined}
           values={history.cpu}
           max={100}
         />
         <LiveCard
-          label="Carte graphique"
-          value={live?.gpuPercent != null ? Math.round(live.gpuPercent).toString() : "—"}
+          label={t("specs.gpu")}
+          value={live?.gpuPercent != null ? num(live.gpuPercent) : "—"}
           unit={live?.gpuPercent != null ? "%" : ""}
-          sub={live && live.gpuPercent === null ? "indisponible" : undefined}
+          sub={live && live.gpuPercent === null ? t("specs.unavailable") : undefined}
           values={history.gpu}
           max={100}
           color="var(--color-accent-2)"
         />
         <LiveCard
-          label="Mémoire"
+          label={t("specs.memory")}
           value={gb(ramUsed)}
-          unit={`/ ${gb(ramTotal)} Go`}
-          sub={`${Math.round((ramUsed / ramTotal) * 100)} %`}
+          unit={`/ ${gb(ramTotal)} ${gbUnitText}`}
+          sub={pct((ramUsed / ramTotal) * 100)}
           values={history.ram}
           max={ramTotal}
         />
         <LiveCard
           label="VRAM"
           value={vramUsed !== null ? gb(vramUsed) : "—"}
-          unit={vramUsed !== null && vramTotal ? `/ ${gb(vramTotal)} Go` : vramUsed !== null ? "Go" : ""}
+          unit={vramUsed !== null && vramTotal ? `/ ${gb(vramTotal)} ${gbUnitText}` : vramUsed !== null ? gbUnitText : ""}
           sub={
             vramUsed === null
               ? live
-                ? "indisponible"
+                ? t("specs.unavailable")
                 : undefined
               : vramTotal
-                ? `${Math.round((vramUsed / vramTotal) * 100)} %`
+                ? pct((vramUsed / vramTotal) * 100)
                 : undefined
           }
           values={history.vram}
@@ -124,7 +130,7 @@ export function Specs() {
       </div>
 
       <div className="glass mb-4 flex flex-wrap items-center gap-2 rounded-2xl px-5 py-3">
-        <span className="dot mr-2 text-[11px] text-accent-2">Températures</span>
+        <span className="dot mr-2 text-[11px] text-accent-2">{t("specs.temperatures")}</span>
         {live?.temperatures.length ? (
           live.temperatures.map(([name, celsius]) => (
             <span key={name} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-zinc-300">
@@ -135,48 +141,48 @@ export function Specs() {
             </span>
           ))
         ) : (
-          <span className="text-xs text-zinc-500">{live ? "capteurs non exposés par Windows" : "…"}</span>
+          <span className="text-xs text-zinc-500">{live ? t("specs.noSensors") : "…"}</span>
         )}
       </div>
 
       <Diagnostic specs={specs} live={live} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card label="Processeur" title={specs.cpu || "—"}>
+        <Card label={t("specs.cpu")} title={specs.cpu || "—"}>
           <Stats
             items={[
-              [String(specs.physicalCores ?? "?"), "cœurs"],
-              [String(specs.threads), "threads"],
-              [specs.cpuMhz ? (specs.cpuMhz / 1000).toFixed(2) : "—", "GHz de base"],
+              [specs.physicalCores != null ? num(specs.physicalCores) : "?", t("specs.cores")],
+              [num(specs.threads), t("specs.threads")],
+              [specs.cpuMhz ? num(specs.cpuMhz / 1000, 2) : "—", t("specs.baseGhz")],
             ]}
           />
         </Card>
 
-        {specs.gpus.length === 0 && <Card label="Carte graphique" title="Non détectée" />}
+        {specs.gpus.length === 0 && <Card label={t("specs.gpu")} title={t("specs.notDetected")} />}
         {specs.gpus.map((g, i) => (
-          <Card key={`${g.name}-${i}`} label="Carte graphique" title={g.name}>
-            <Stats items={[[g.vramBytes ? (g.vramBytes / 1024 ** 3).toFixed(0) : "?", "Go VRAM"]]} />
-            <p className="mt-3 text-xs text-zinc-500">{g.driver ? `Pilote ${g.driver}` : "Version du pilote inconnue"}</p>
+          <Card key={`${g.name}-${i}`} label={t("specs.gpu")} title={g.name}>
+            <Stats items={[[g.vramBytes ? num(g.vramBytes / 1024 ** 3) : "?", t("specs.vramGb")]]} />
+            <p className="mt-3 text-xs text-zinc-500">{g.driver ? t("specs.driver", { version: g.driver }) : t("specs.driverUnknown")}</p>
           </Card>
         ))}
 
-        <Card label="Système" title={specs.os || "—"}>
+        <Card label={t("specs.system")} title={specs.os || "—"}>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-            <dt className="text-zinc-500">Nom du PC</dt>
+            <dt className="text-zinc-500">{t("specs.hostName")}</dt>
             <dd className="text-zinc-200">{specs.host || "—"}</dd>
-            <dt className="text-zinc-500">Allumé depuis</dt>
-            <dd className="text-zinc-200">{formatUptime(uptime)}</dd>
-            <dt className="text-zinc-500">Mémoire</dt>
-            <dd className="text-zinc-200">{(specs.ramBytes / 1024 ** 3).toFixed(0)} Go</dd>
+            <dt className="text-zinc-500">{t("specs.uptime")}</dt>
+            <dd className="text-zinc-200">{formatUptime(uptime, lang)}</dd>
+            <dt className="text-zinc-500">{t("specs.memory")}</dt>
+            <dd className="text-zinc-200">{num(specs.ramBytes / 1024 ** 3)} {gbUnitText}</dd>
           </dl>
         </Card>
 
-        <Card label={`Stockage · ${specs.disks.length} disque${specs.disks.length > 1 ? "s" : ""}`}>
+        <Card label={t(specs.disks.length > 1 ? "specs.storageMany" : "specs.storageOne", { n: specs.disks.length })}>
           <ul className="space-y-4">
-            {specs.disks.length === 0 && <li className="text-xs text-zinc-500">Aucun disque détecté.</li>}
+            {specs.disks.length === 0 && <li className="text-xs text-zinc-500">{t("specs.noDisks")}</li>}
             {specs.disks.map((d) => {
               const used = d.totalBytes - d.freeBytes;
-              const pct = d.totalBytes ? (used / d.totalBytes) * 100 : 0;
+              const usedPct = d.totalBytes ? (used / d.totalBytes) * 100 : 0;
               return (
                 <li key={d.mount}>
                   <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
@@ -184,11 +190,11 @@ export function Specs() {
                       {d.mount} <span className="text-xs text-zinc-500">{d.kind}</span>
                     </span>
                     <span className="text-xs text-zinc-500">
-                      {formatBytes(used)} utilisés · <span className="text-zinc-300">{formatBytes(d.freeBytes)} libres</span> /{" "}
+                      {t("specs.used", { size: formatBytes(used) })} · <span className="text-zinc-300">{t("specs.free", { size: formatBytes(d.freeBytes) })}</span> /{" "}
                       {formatBytes(d.totalBytes)}
                     </span>
                   </div>
-                  <Bar pct={pct} warn={pct > 90} label={`Espace utilisé sur ${d.mount}`} />
+                  <Bar pct={usedPct} warn={usedPct > 90} label={t("specs.usedOn", { mount: d.mount })} />
                 </li>
               );
             })}
@@ -210,6 +216,7 @@ interface LiveCardProps {
 }
 
 function LiveCard({ label, value, unit, sub, values, max, color }: LiveCardProps) {
+  const { t } = useI18n();
   return (
     <section className="glass shine overflow-hidden rounded-3xl p-5 pb-0">
       <div className="flex items-baseline justify-between gap-2">
@@ -220,7 +227,7 @@ function LiveCard({ label, value, unit, sub, values, max, color }: LiveCardProps
         <span className="dot text-3xl leading-none text-white tabular-nums">{value}</span>
         <span className="text-xs text-zinc-500">{unit}</span>
       </div>
-      <Sparkline values={values} max={max} color={color} label={`Historique ${label}, 60 secondes`} className="-mx-5 mt-3 h-16 w-[calc(100%+2.5rem)]" />
+      <Sparkline values={values} max={max} color={color} label={t("specs.history", { label })} className="-mx-5 mt-3 h-16 w-[calc(100%+2.5rem)]" />
     </section>
   );
 }

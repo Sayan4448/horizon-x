@@ -2,11 +2,12 @@ import { useRef, useState } from "react";
 import type { Attachment, Skill } from "../../lib/api";
 import { primaryButtonClass } from "../../components/PageHeader";
 import { dataUrl, isImage } from "./files";
+import { useI18n } from "../../lib/i18n";
 
-/** Cible de contexte : `game:<id>` ou `instance:<id>`. */
+/** Cible de contexte : `game:<id>`. */
 export interface Target {
   key: string;
-  kind: "game" | "instance";
+  kind: "game";
   label: string;
   sub: string;
 }
@@ -46,13 +47,14 @@ export function Composer(p: Props) {
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState(false);
+  const { t } = useI18n();
 
   // Autocomplétion « @ » : mot en cours juste avant le curseur.
   const mention = dismissed ? null : p.input.slice(0, caret).match(/(?:^|\s)@([^\s@]*)$/);
   const query = mention?.[1].toLowerCase() ?? "";
   const taken = new Set(p.refs.map((r) => r.key));
   const matches = mention
-    ? (p.targets ?? []).filter((t) => !taken.has(t.key) && t.label.toLowerCase().includes(query)).slice(0, 8)
+    ? (p.targets ?? []).filter((x) => !taken.has(x.key) && x.label.toLowerCase().includes(query)).slice(0, 8)
     : [];
   const index = Math.min(active, Math.max(matches.length - 1, 0));
 
@@ -63,10 +65,10 @@ export function Composer(p: Props) {
     setActive(0);
   };
 
-  const pick = (t: Target) => {
+  const pick = (target: Target) => {
     const start = caret - (mention?.[1].length ?? 0) - 1;
     const text = p.input.slice(0, start) + p.input.slice(caret);
-    p.onAddRef(t);
+    p.onAddRef(target);
     update(text, start);
     requestAnimationFrame(() => {
       area.current?.focus();
@@ -92,7 +94,7 @@ export function Composer(p: Props) {
   return (
     <div className="border-t border-white/10 p-4">
       {p.skills.length > 0 && (
-        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Actions rapides">
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("assistant.quickActions")}>
           {p.skills.map((s) => (
             <button
               key={s.id}
@@ -118,14 +120,14 @@ export function Composer(p: Props) {
             <span className={`${chip} border-accent/50 bg-accent/15 text-white`}>
               <span className="dot text-[10px] text-accent-2">Skill</span>
               <span className="truncate">{currentSkill.name}</span>
-              <RemoveButton label={`Retirer le skill ${currentSkill.name}`} onClick={() => p.onSkill(null)} />
+              <RemoveButton label={t("assistant.removeSkill", { name: currentSkill.name })} onClick={() => p.onSkill(null)} />
             </span>
           )}
           {p.refs.map((r) => (
             <span key={r.key} className={`${chip} border-accent-2/40 bg-accent-2/10 text-zinc-100`} title={r.sub}>
               <span className="text-accent-2">@</span>
               <span className="truncate">{r.label}</span>
-              <RemoveButton label={`Retirer ${r.label}`} onClick={() => p.onRemoveRef(r.key)} />
+              <RemoveButton label={t("assistant.remove", { name: r.label })} onClick={() => p.onRemoveRef(r.key)} />
             </span>
           ))}
           {p.attachments.map((a, i) =>
@@ -135,7 +137,7 @@ export function Composer(p: Props) {
                 <button
                   type="button"
                   onClick={() => p.onRemoveAttachment(i)}
-                  aria-label={`Retirer ${a.name}`}
+                  aria-label={t("assistant.remove", { name: a.name })}
                   className="absolute -top-1.5 -right-1.5 grid size-5 cursor-pointer place-items-center rounded-full bg-zinc-800 text-xs text-zinc-200 ring-1 ring-white/20 hover:bg-red-500"
                 >
                   ×
@@ -143,9 +145,9 @@ export function Composer(p: Props) {
               </span>
             ) : (
               <span key={i} className={`${chip} border-white/10 bg-white/5 text-zinc-200`} title={a.name}>
-                <span className="font-mono text-[10px] text-zinc-500">{a.name.split(".").pop()?.toUpperCase().slice(0, 4) || "FICH"}</span>
+                <span className="font-mono text-[10px] text-zinc-500">{a.name.split(".").pop()?.toUpperCase().slice(0, 4) || t("assistant.fileTag")}</span>
                 <span className="truncate">{a.name}</span>
-                <RemoveButton label={`Retirer ${a.name}`} onClick={() => p.onRemoveAttachment(i)} />
+                <RemoveButton label={t("assistant.remove", { name: a.name })} onClick={() => p.onRemoveAttachment(i)} />
               </span>
             ),
           )}
@@ -162,28 +164,28 @@ export function Composer(p: Props) {
         }}
       >
         {matches.length > 0 && (
-          <div role="listbox" aria-label="Jeux et instances" className="glass absolute bottom-full left-0 z-30 mb-2 w-80 animate-rise rounded-2xl bg-zinc-950/90 p-1.5">
-            {matches.map((t, i) => (
+          <div role="listbox" aria-label={t("assistant.targets")} className="glass absolute bottom-full left-0 z-30 mb-2 w-80 animate-rise rounded-2xl bg-zinc-950/90 p-1.5">
+            {matches.map((m, i) => (
               <button
-                key={t.key}
+                key={m.key}
                 type="button"
                 role="option"
                 aria-selected={i === index}
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActive(i)}
-                onClick={() => pick(t)}
+                onClick={() => pick(m)}
                 className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-sm ${i === index ? "bg-accent/20 text-white" : "text-zinc-300"}`}
               >
-                <span className="dot w-10 shrink-0 text-[9px] text-accent-2">{t.kind === "game" ? "Jeu" : "MC"}</span>
-                <span className="min-w-0 flex-1 truncate">{t.label}</span>
-                <span className="shrink-0 truncate text-[11px] text-zinc-500">{t.sub}</span>
+                <span className="dot w-10 shrink-0 text-[9px] text-accent-2">{t("assistant.gameTag")}</span>
+                <span className="min-w-0 flex-1 truncate">{m.label}</span>
+                <span className="shrink-0 truncate text-[11px] text-zinc-500">{m.sub}</span>
               </button>
             ))}
           </div>
         )}
         {mention && p.targets && matches.length === 0 && (
           <div className="glass absolute bottom-full left-0 z-30 mb-2 rounded-xl bg-zinc-950/90 px-3 py-2 text-xs text-zinc-400">
-            Aucun jeu ni instance ne correspond.
+            {t("assistant.noTargetMatch")}
           </div>
         )}
 
@@ -200,8 +202,8 @@ export function Composer(p: Props) {
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
-          aria-label="Joindre des fichiers"
-          title="Joindre des fichiers (ou glisser-déposer, ou Ctrl+V)"
+          aria-label={t("assistant.attach")}
+          title={t("assistant.attachHint")}
           className="glass grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-zinc-400 hover:text-white"
         >
           <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -211,8 +213,8 @@ export function Composer(p: Props) {
         <button
           type="button"
           onClick={insertAt}
-          aria-label="Ajouter un jeu ou une instance"
-          title="Cibler un jeu ou une instance Minecraft"
+          aria-label={t("assistant.addTarget")}
+          title={t("assistant.addTargetHint")}
           className="glass grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-sm text-zinc-400 hover:text-white"
         >
           @
@@ -255,14 +257,14 @@ export function Composer(p: Props) {
           }}
           rows={1}
           placeholder={p.placeholder}
-          aria-label="Message"
+          aria-label={t("assistant.message")}
           className="max-h-40 min-h-10 flex-1 resize-none rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-white [field-sizing:content] placeholder:text-zinc-500 focus:border-accent/60 focus:outline-none"
         />
         <button type="submit" className={primaryButtonClass} disabled={!p.canSend}>
-          Envoyer
+          {t("assistant.send")}
         </button>
       </form>
-      <p className="mt-2 text-[11px] text-zinc-600">Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne · @ pour cibler un jeu ou une instance</p>
+      <p className="mt-2 text-[11px] text-zinc-600">{t("assistant.keysHint")}</p>
     </div>
   );
 }

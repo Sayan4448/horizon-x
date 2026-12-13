@@ -1,5 +1,5 @@
-//! Assistant IA multi-fournisseurs : CLI connectées (Claude Code, Gemini, Codex, OpenCode, Aider,
-//! Antigravity), modèles locaux (Ollama, LM Studio) et API cloud à tiers gratuits.
+//! Assistant IA multi-fournisseurs : CLI connectées (Claude Code, Gemini, Codex, OpenCode, Aider),
+//! toujours en lecture seule ; modèles locaux (Ollama, LM Studio) et API cloud à tiers gratuits.
 
 mod cli;
 pub mod context;
@@ -38,7 +38,6 @@ const PROVIDERS: &[ProviderDef] = &[
     ProviderDef { id: "codex", label: "Codex", group: "cli", transport: Transport::Cli("codex") },
     ProviderDef { id: "opencode", label: "OpenCode", group: "cli", transport: Transport::Cli("opencode") },
     ProviderDef { id: "aider", label: "Aider", group: "cli", transport: Transport::Cli("aider") },
-    ProviderDef { id: "antigravity", label: "Antigravity", group: "cli", transport: Transport::Cli("agy") },
     ProviderDef { id: "ollama", label: "Ollama", group: "local", transport: Transport::Ollama },
     ProviderDef { id: "lmstudio", label: "LM Studio", group: "local", transport: Transport::LmStudio },
     ProviderDef { id: "groq", label: "Groq", group: "cloud", transport: Transport::OpenAi("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile") },
@@ -85,7 +84,7 @@ pub struct AskRequest {
     pub provider: String,
     pub messages: Vec<Message>,
     pub skill: Option<String>,
-    /// Cibles `game:<id>` / `instance:<id>`.
+    /// Cibles `game:<id>`.
     #[serde(default)]
     pub refs: Vec<String>,
 }

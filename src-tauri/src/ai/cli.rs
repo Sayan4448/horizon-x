@@ -11,8 +11,6 @@ use std::{
 };
 
 const TIMEOUT: Duration = Duration::from_secs(240);
-/// Limite prudente pour un prompt passé en argument (ligne de commande Windows : 32 767 caractères).
-const MAX_ARG_PROMPT: usize = 24_000;
 
 /// Chemin complet de la CLI : `where` renvoie aussi les scripts npm sans extension,
 /// inutilisables par CreateProcess, d'où le filtre .exe/.cmd.
@@ -50,7 +48,8 @@ pub fn ask(provider: &str, bin: &str, model: Option<&str>, prompt: &str, images:
         "gemini" => {
             // -p est ajouté après stdin ; les @chemins y joignent les images.
             let refs: String = image_list.iter().map(|p| format!(" @{p}")).collect();
-            cmd.args(["-p", &format!("Réponds au dernier message de l'utilisateur.{refs}")]);
+            // « plan » : mode lecture seule, aucun outil d'écriture ni de commande.
+            cmd.args(["--approval-mode", "plan", "-p", &format!("Réponds au dernier message de l'utilisateur.{refs}")]);
             if let Some(m) = model {
                 cmd.args(["-m", m]);
             }
@@ -69,6 +68,10 @@ pub fn ask(provider: &str, bin: &str, model: Option<&str>, prompt: &str, images:
             // Prompt long : passé en fichier joint plutôt qu'en argument.
             let file = work_dir.join("prompt.md");
             std::fs::write(&file, prompt)?;
+            // Le prompt contient des fichiers et pièces jointes non fiables : édition, shell et web interdits.
+            let config = work_dir.join("opencode.json");
+            std::fs::write(&config, r#"{"permission":{"edit":"deny","bash":"deny","webfetch":"deny"}}"#)?;
+            cmd.env("OPENCODE_CONFIG", &config);
             cmd.args(["run", "-f"]).arg(&file);
             for img in &image_list {
                 cmd.args(["-f", img]);
@@ -82,18 +85,15 @@ pub fn ask(provider: &str, bin: &str, model: Option<&str>, prompt: &str, images:
         "aider" => {
             let file = work_dir.join("prompt.md");
             std::fs::write(&file, prompt)?;
-            cmd.args(["--message-file"]).arg(&file).args(["--no-git", "--no-auto-commits", "--yes-always", "--no-pretty", "--no-stream", "--chat-mode", "ask"]);
+            cmd.args(["--message-file"]).arg(&file).args(["--no-git", "--no-auto-commits", "--no-pretty", "--no-stream", "--chat-mode", "ask"]);
+            // Pas de --yes-always : toute demande de confirmation reçoit « non » (stdin fermé).
             if let Some(m) = model {
                 cmd.args(["--model", m]);
             }
             stdin = None;
         }
-        _ => {
-            // Antigravity (agy) : pas de mode stdin documenté.
-            let short: String = prompt.chars().rev().take(MAX_ARG_PROMPT).collect::<Vec<_>>().into_iter().rev().collect();
-            cmd.args(["-p", &short]);
-            stdin = None;
-        }
+        // Antigravity (agy) : aucun mode lecture seule documenté, donc non proposé.
+        other => return Err(AppError::Invalid(format!("fournisseur CLI « {other} » non pris en charge"))),
     }
     run(cmd, stdin, provider)
 }

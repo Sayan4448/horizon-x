@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Sidebar, type Page } from "./components/Sidebar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { TitleBar } from "./components/TitleBar";
-import { api, errorText } from "./lib/api";
+import { api } from "./lib/api";
+import { errorText } from "./components/format";
+import { useI18n } from "./lib/i18n";
 import { Library } from "./pages/Library";
 import { Optimizer } from "./pages/Optimizer";
 import { Assistant } from "./pages/Assistant";
@@ -17,12 +19,13 @@ export default function App() {
   const [page, setPage] = useState<Page>("library");
   const [elevated, setElevated] = useState<boolean | null>(null);
   const [elevateError, setElevateError] = useState<string | null>(null);
+  const { lang } = useI18n();
 
   useEffect(() => {
     api.isElevated().then(setElevated).catch(() => setElevated(false));
   }, []);
 
-  const elevate = () => api.relaunchAsAdmin().catch((e) => setElevateError(errorText(e)));
+  const elevate = () => api.relaunchAsAdmin().catch((e) => setElevateError(errorText(e, lang)));
 
   const finishWizard = () => {
     localStorage.setItem(WIZARD_KEY, "1");

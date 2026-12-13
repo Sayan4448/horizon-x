@@ -25,65 +25,6 @@ export interface Game {
   lastPlayed: number | null;
 }
 
-// ---------- Minecraft ----------
-export type LauncherId = "prism" | "curseforge" | "modrinth" | "atlauncher" | "official" | "lunar" | "multimc";
-
-export interface LauncherInfo {
-  id: LauncherId;
-  name: string;
-  installed: boolean;
-  dataDir: string | null;
-  exe: string | null;
-  /** Création d'instance possible (format Prism/MultiMC). */
-  canCreate: boolean;
-  /** Lancement direct d'une instance précise. */
-  canLaunchInstance: boolean;
-}
-
-export interface Instance {
-  /** `<launcher>::<dossier>` */
-  id: string;
-  launcher: LauncherId;
-  folder: string;
-  name: string;
-  mcVersion: string | null;
-  /** ex. « Fabric 0.16.9 », « NeoForge 21.1.65 », « Vanilla » */
-  loader: string | null;
-  gameDir: string;
-  modsDir: string;
-  modsCount: number;
-  lastPlayed: number | null;
-}
-
-export type LoaderId = "vanilla" | "fabric" | "quilt" | "forge" | "neoforge";
-
-export interface McVersion {
-  version: string;
-  recommended: boolean;
-}
-
-export interface InstanceReport {
-  mods: { file: string; size: number; enabled: boolean }[];
-  perfPresent: string[];
-  perfMissing: { name: string; url: string }[];
-  issues: string[];
-  optionsFile: boolean;
-  /** Réglages options.txt qui diffèrent du préréglage performance. */
-  options: { key: string; label: string; current: string | null; recommended: string }[];
-  junk: { label: string; path: string; size: number }[];
-  memoryMb: number | null;
-  recommendedMemoryMb: number;
-  jvmArgs: string | null;
-  recommendedJvmArgs: string;
-  canApplyMemory: boolean;
-}
-
-export interface ApplyRequest {
-  cleanJunk: boolean;
-  applyOptions: boolean;
-  applyMemory: boolean;
-}
-
 // ---------- Optimiseur ----------
 export type CategoryId = "privacy" | "performance" | "cleanup" | "network";
 
@@ -170,7 +111,9 @@ export interface Settings {
   boostCloseProcesses: string[];
   restorePointBeforeChanges: boolean;
   backupGameFiles: boolean;
-  /** id (`steam`, `prism`, `curseforge`, `modrinth`, `atlauncher`, `official`, `lunar`, `multimc`) -> dossier */
+  /** Installe sans clic les mises à jour trouvées au démarrage. */
+  autoInstallUpdates: boolean;
+  /** id (`steam`) -> dossier personnalisé */
   customPaths: Record<string, string>;
   ollamaUrl: string;
   lmstudioUrl: string;
@@ -213,7 +156,7 @@ export interface AskRequest {
   provider: string;
   messages: ChatMessage[];
   skill: string | null;
-  /** `game:<id>` ou `instance:<id>` */
+  /** `game:<id>` */
   refs: string[];
 }
 
@@ -230,19 +173,6 @@ export const api = {
   launchGame: (gameId: string, launchUri: string) => invoke<string[]>("launch_game", { gameId, launchUri }),
   /** Liens autorisés : amazon.fr, modrinth.com, curseforge.com, nextdns.io. */
   openUrl: (url: string) => invoke<void>("open_url", { url }),
-
-  // Minecraft
-  mcLaunchers: () => invoke<LauncherInfo[]>("mc_launchers"),
-  mcInstances: () => invoke<Instance[]>("mc_instances"),
-  mcLaunch: (id: string) => invoke<string[]>("mc_launch", { id }),
-  mcOpenLauncher: (id: LauncherId) => invoke<void>("mc_open_launcher", { id }),
-  mcOpenFolder: (id: string) => invoke<void>("mc_open_folder", { id }),
-  mcVersions: () => invoke<McVersion[]>("mc_versions"),
-  /** Crée l'instance puis ouvre le launcher ; renvoie l'id de l'instance. */
-  mcCreate: (launcher: LauncherId, name: string, version: string, loader: LoaderId) =>
-    invoke<string>("mc_create", { launcher, name, version, loader }),
-  mcAnalyze: (id: string) => invoke<InstanceReport>("mc_analyze", { id }),
-  mcApply: (id: string, request: ApplyRequest) => invoke<string[]>("mc_apply", { id, request }),
 
   // Optimiseur
   listTweaks: () => invoke<TweakState[]>("list_tweaks"),

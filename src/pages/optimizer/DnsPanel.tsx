@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { api, errorText, type DnsProvider, type DnsStatus } from "../../lib/api";
+import { api, type DnsProvider, type DnsStatus } from "../../lib/api";
 import { buttonClass } from "../../components/PageHeader";
 import { Badge } from "./Badge";
+import { useFormat } from "../../components/format";
+import { useI18n } from "../../lib/i18n";
 
 interface Props {
   elevated: boolean | null;
@@ -25,18 +27,21 @@ export function DnsPanel({ elevated, onElevate }: Props) {
   const [switching, setSwitching] = useState<string | null>(null);
   const [flushing, setFlushing] = useState(false);
   const [result, setResult] = useState<Result>(null);
+  const { t } = useI18n();
+  const { err, backend } = useFormat();
+  const name = (p: DnsProvider) => backend(`dns.${p.id}.name`, p.name);
 
   const measure = () => {
     setMeasuring(true);
     api
       .dnsLatencies()
       .then((l) => setLatencies(Object.fromEntries(l)))
-      .catch((e) => setResult({ ok: false, text: errorText(e) }))
+      .catch((e) => setResult({ ok: false, text: err(e) }))
       .finally(() => setMeasuring(false));
   };
 
   useEffect(() => {
-    api.dnsProviders().then(setProviders).catch((e) => setResult({ ok: false, text: errorText(e) }));
+    api.dnsProviders().then(setProviders).catch((e) => setResult({ ok: false, text: err(e) }));
     api.dnsStatus().then(setStatus).catch(() => {});
     measure();
   }, []);
@@ -48,9 +53,9 @@ export function DnsPanel({ elevated, onElevate }: Props) {
       .dnsSet(p.id)
       .then((s) => {
         setStatus(s);
-        setResult({ ok: true, text: `DNS ${p.name} appliqué.` });
+        setResult({ ok: true, text: t("dns.applied", { name: name(p) }) });
       })
-      .catch((e) => setResult({ ok: false, text: errorText(e) }))
+      .catch((e) => setResult({ ok: false, text: err(e) }))
       .finally(() => setSwitching(null));
   };
 
@@ -60,7 +65,7 @@ export function DnsPanel({ elevated, onElevate }: Props) {
     api
       .runAction("flush_dns")
       .then((r) => setResult({ ok: true, text: r.message }))
-      .catch((e) => setResult({ ok: false, text: errorText(e) }))
+      .catch((e) => setResult({ ok: false, text: err(e) }))
       .finally(() => setFlushing(false));
   };
 
@@ -72,23 +77,23 @@ export function DnsPanel({ elevated, onElevate }: Props) {
     <section className="glass mb-4 rounded-3xl p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="dot text-[11px] text-accent-2">Serveurs DNS</div>
+          <div className="dot text-[11px] text-accent-2">{t("dns.title")}</div>
           <p className="mt-1.5 text-xs text-zinc-400">
-            Carte réseau : <span className="text-zinc-200">{status?.adapter ?? (status ? "aucune connexion détectée" : "…")}</span>
+            {t("dns.adapter")} <span className="text-zinc-200">{status?.adapter ?? (status ? t("dns.noConnection") : "…")}</span>
             {status && status.servers.length > 0 && (
               <>
                 {" "}
-                · serveurs actuels <span className="text-zinc-200">{status.servers.join(", ")}</span>
+                · {t("dns.currentServers")} <span className="text-zinc-200">{status.servers.join(", ")}</span>
               </>
             )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={buttonClass} onClick={measure} disabled={measuring}>
-            {measuring ? "Mesure…" : "Mesurer la latence"}
+            {measuring ? t("dns.measuring") : t("dns.measure")}
           </button>
           <button type="button" className={buttonClass} onClick={flush} disabled={flushing}>
-            {flushing ? "…" : "Vider le cache DNS"}
+            {flushing ? "…" : t("dns.flush")}
           </button>
         </div>
       </div>
@@ -96,10 +101,10 @@ export function DnsPanel({ elevated, onElevate }: Props) {
       {locked && (
         <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-amber-400/20 bg-amber-400/5 px-4 py-3">
           <p className="text-xs text-zinc-300">
-            Changer de DNS modifie la carte réseau : droits <Badge>Admin</Badge> requis.
+            {t("dns.adminBefore")} <Badge>{t("common.admin")}</Badge> {t("dns.adminAfter")}
           </p>
           <button type="button" className={buttonClass} onClick={onElevate}>
-            Relancer en admin
+            {t("common.relaunchAdmin")}
           </button>
         </div>
       )}
@@ -119,7 +124,7 @@ export function DnsPanel({ elevated, onElevate }: Props) {
               aria-pressed={active}
               disabled={locked || switching !== null || active}
               onClick={() => choose(p)}
-              title={locked ? "Relancez Horizon X en administrateur pour changer de DNS" : undefined}
+              title={locked ? t("dns.lockedHint") : undefined}
               className={`glass shine flex flex-col rounded-2xl p-4 text-left transition-[border-color,background-color] duration-200 disabled:cursor-default ${
                 active
                   ? "border-accent/50 bg-accent/10 shadow-[0_0_40px_-20px_var(--color-accent)]"
@@ -129,16 +134,16 @@ export function DnsPanel({ elevated, onElevate }: Props) {
               }`}
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-sm font-medium text-white">{p.name}</span>
+                <span className="text-sm font-medium text-white">{name(p)}</span>
                 {(p.id !== "auto" || ms != null) && (
                   <span className={`dot text-sm ${latencyClass(ms)}`}>
                     {measuring && latencies === null ? "…" : ms == null ? (latencies ? "—" : "") : `${ms} ms`}
                   </span>
                 )}
               </div>
-              <span className="mt-1 text-xs leading-relaxed text-zinc-400">{p.description}</span>
+              <span className="mt-1 text-xs leading-relaxed text-zinc-400">{backend(`dns.${p.id}.description`, p.description)}</span>
               <span className="mt-auto pt-3 text-[11px] text-zinc-500">
-                {switching === p.id ? "Application…" : active ? "● Actif" : p.servers.join(" · ") || "DHCP"}
+                {switching === p.id ? t("optimize.applying") : active ? t("dns.active") : p.servers.join(" · ") || "DHCP"}
               </span>
             </button>
           );

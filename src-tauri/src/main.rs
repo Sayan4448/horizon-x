@@ -6,7 +6,6 @@ mod commands;
 mod error;
 mod hardware;
 mod library_log;
-mod minecraft;
 mod monitor;
 mod net;
 mod scanner;
@@ -14,7 +13,7 @@ mod settings;
 mod sys;
 mod tweaks;
 
-use commands::{ai as c_ai, library, minecraft as mc, optimizer, system};
+use commands::{ai as c_ai, library, optimizer, system};
 use tauri::{
     AppHandle, Manager, WindowEvent,
     menu::{Menu, MenuItem},
@@ -77,15 +76,6 @@ fn main() {
             library::scan_games,
             library::launch_game,
             library::open_url,
-            mc::mc_launchers,
-            mc::mc_instances,
-            mc::mc_launch,
-            mc::mc_open_launcher,
-            mc::mc_open_folder,
-            mc::mc_versions,
-            mc::mc_create,
-            mc::mc_analyze,
-            mc::mc_apply,
             optimizer::list_tweaks,
             optimizer::set_tweak,
             optimizer::list_actions,
