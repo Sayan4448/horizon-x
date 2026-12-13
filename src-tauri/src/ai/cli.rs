@@ -2,6 +2,7 @@
 //! (aucune clé API côté Horizon X).
 
 use crate::{error::AppError, sys};
+use winreg::{RegKey, enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}};
 use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
@@ -15,12 +16,44 @@ const TIMEOUT: Duration = Duration::from_secs(240);
 /// Chemin complet de la CLI : `where` renvoie aussi les scripts npm sans extension,
 /// inutilisables par CreateProcess, d'où le filtre .exe/.cmd.
 pub fn locate(bin: &str) -> Option<String> {
-    let out = sys::run("where", &[bin]).ok()?;
+    let out = sys::command("where").arg(bin).env("PATH", fresh_path()).output().ok()?;
     String::from_utf8_lossy(&out.stdout)
         .lines()
         .map(str::trim)
         .find(|l| l.ends_with(".exe") || l.ends_with(".cmd"))
         .map(str::to_owned)
+}
+
+/// PATH relu dans le registre : une CLI installée pendant que l'app tourne est trouvée sans redémarrage.
+fn fresh_path() -> String {
+    let read = |hive, key: &str| -> String {
+        RegKey::predef(hive).open_subkey(key).and_then(|k| k.get_value::<String, _>("Path")).map(|v| expand(&v)).unwrap_or_default()
+    };
+    let machine = read(HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment");
+    let user = read(HKEY_CURRENT_USER, "Environment");
+    format!("{machine};{user};{}", std::env::var("PATH").unwrap_or_default())
+}
+
+/// Développe les `%VAR%` d'une valeur REG_EXPAND_SZ.
+fn expand(value: &str) -> String {
+    let mut out = String::new();
+    let mut parts = value.split('%');
+    out += parts.next().unwrap_or_default();
+    let mut in_var = true;
+    for part in parts {
+        match (in_var, std::env::var(part)) {
+            (true, Ok(v)) => out += &v,
+            (true, Err(_)) => {
+                out.push('%');
+                out += part;
+                // Pas une variable : le `%` suivant ouvre peut-être la vraie.
+                continue;
+            }
+            (false, _) => out += part,
+        }
+        in_var = !in_var;
+    }
+    out
 }
 
 /// Lance une CLI et renvoie sa sortie standard. Le prompt passe par stdin quand c'est possible :
@@ -147,4 +180,16 @@ fn run(mut cmd: std::process::Command, input: Option<String>, label: &str) -> Re
         return Err(AppError::Io(format!("{label} : {hint}{tail}")));
     }
     Ok(out.trim().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::expand;
+
+    #[test]
+    fn expands_known_variables_only() {
+        let home = std::env::var("USERPROFILE").unwrap();
+        assert_eq!(expand(r"%USERPROFILE%\bin;C:\x"), format!(r"{home}\bin;C:\x"));
+        assert_eq!(expand("50%NOPE_HX%"), "50%NOPE_HX%");
+    }
 }

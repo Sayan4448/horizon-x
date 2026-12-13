@@ -11,6 +11,8 @@ import { Assistant } from "./pages/Assistant";
 import { Specs } from "./pages/Specs";
 import { Settings } from "./pages/Settings";
 import { Wizard } from "./pages/Wizard";
+import { installSfx } from "./lib/sfx";
+import { withViewTransition } from "./lib/motion";
 
 const WIZARD_KEY = "wizardDone";
 
@@ -20,6 +22,8 @@ export default function App() {
   const [elevated, setElevated] = useState<boolean | null>(null);
   const [elevateError, setElevateError] = useState<string | null>(null);
   const { lang } = useI18n();
+
+  useEffect(installSfx, []);
 
   useEffect(() => {
     api.isElevated().then(setElevated).catch(() => setElevated(false));
@@ -41,8 +45,8 @@ export default function App() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1">
-          <Sidebar page={page} onNavigate={setPage} elevated={elevated} onElevate={elevate} />
-          <main className="min-w-0 flex-1 overflow-y-auto p-8">
+          <Sidebar page={page} onNavigate={(p) => p !== page && withViewTransition(() => setPage(p))} elevated={elevated} onElevate={elevate} />
+          <main className="min-w-0 flex-1 overflow-y-auto p-8 [view-transition-name:page]">
             {elevateError && (
               <p className="glass mb-4 rounded-xl px-4 py-3 text-sm text-red-300" role="alert">
                 {elevateError}

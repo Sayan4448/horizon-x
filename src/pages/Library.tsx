@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Game } from "../lib/api";
 import { PageHeader, buttonClass } from "../components/PageHeader";
 import { Hero, HeroSkeleton, pickFeatured } from "./library/Hero";
@@ -6,6 +6,8 @@ import { GameGrid } from "./library/GameGrid";
 import { ErrorBanner, Tabs } from "./library/shared";
 import { useFormat } from "../components/format";
 import { useI18n } from "../lib/i18n";
+import { useCountUp } from "../lib/motion";
+import { play } from "../lib/sfx";
 
 type Tab = "all" | "steam" | "epic";
 
@@ -15,29 +17,46 @@ export function Library() {
   const [scanning, setScanning] = useState(false);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("all");
+  const [featuredId, setFeaturedId] = useState<string | null>(null);
   const { t } = useI18n();
   const { err } = useFormat();
 
-  const scan = () => {
+  const scan = (manual = false) => {
     setScanning(true);
     setError(null);
     api
       .scanGames()
-      .then(setGames, (e) => {
-        setGames([]);
-        setError(t("library.loadError", { what: t("library.games"), error: err(e) }));
-      })
+      .then(
+        (g) => {
+          setGames(g);
+          if (manual) play("notify");
+        },
+        (e) => {
+          setGames([]);
+          setError(t("library.loadError", { what: t("library.games"), error: err(e) }));
+          play("error");
+        },
+      )
       .finally(() => setScanning(false));
   };
 
-  useEffect(scan, []);
+  useEffect(() => scan(), []);
 
   const q = query.trim().toLowerCase();
   const visibleGames = useMemo(
     () => games && games.filter((g) => (tab === "all" || g.store === tab) && g.name.toLowerCase().includes(q)),
     [games, tab, q],
   );
-  const featured = games ? pickFeatured(games) : null;
+  const featured = games ? (games.find((g) => g.id === featuredId) ?? pickFeatured(games)) : null;
+  // Survol ou focus d'un poster : il passe à la une.
+  const featuredRef = useRef(featured?.id);
+  featuredRef.current = featured?.id;
+  const feature = (g: Game) => {
+    if (g.id === featuredRef.current) return;
+    featuredRef.current = g.id;
+    setFeaturedId(g.id);
+    play("switch");
+  };
 
   const tabs: { id: Tab; label: string; n: number }[] = [
     { id: "all", label: t("library.tabAll"), n: games?.length ?? 0 },
@@ -45,12 +64,14 @@ export function Library() {
     { id: "epic", label: "Epic", n: games?.filter((g) => g.store === "epic").length ?? 0 },
   ];
   const total = tabs.find((x) => x.id === tab)?.n ?? 0;
+  const shown = Math.round(useCountUp(visibleGames?.length ?? 0));
+  const shownTotal = Math.round(useCountUp(total));
 
   return (
     <div className="animate-rise">
       {games === null ? <HeroSkeleton /> : featured && <Hero game={featured} />}
 
-      <PageHeader title={t("library.title")} counter={games ? `${visibleGames?.length ?? 0} / ${total}` : t("library.scanning")}>
+      <PageHeader title={t("library.title")} counter={games ? `${shown} / ${shownTotal}` : t("library.scanning")}>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <input
             type="search"
@@ -74,7 +95,7 @@ export function Library() {
               ),
             }))}
           />
-          <button type="button" className={buttonClass} onClick={scan} disabled={scanning}>
+          <button type="button" className={buttonClass} onClick={() => scan(true)} disabled={scanning}>
             {scanning ? t("library.scanBusy") : t("library.rescan")}
           </button>
         </div>
@@ -85,7 +106,7 @@ export function Library() {
       {visibleGames?.length === 0 && (
         <p className="text-sm text-zinc-500">{games?.length === 0 ? t("library.noGames") : t("library.noMatch")}</p>
       )}
-      <GameGrid games={visibleGames} />
+      <GameGrid games={visibleGames} onFeature={feature} />
     </div>
   );
 }

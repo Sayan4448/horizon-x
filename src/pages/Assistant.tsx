@@ -12,6 +12,8 @@ import {
 import { PageHeader, buttonClass } from "../components/PageHeader";
 import { Markdown, type TokenKind } from "../components/Markdown";
 import { ProviderPicker } from "./assistant/ProviderPicker";
+import { ProviderSetup } from "./assistant/ProviderSetup";
+import { errorHint } from "../lib/aiApi";
 import { Composer, type Target } from "./assistant/Composer";
 import { ActionButton, AmazonSearch, FileProposal, TweakToggle } from "./assistant/Widgets";
 import { dataUrl, isImage, readAttachments } from "./assistant/files";
@@ -49,13 +51,14 @@ export function Assistant() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [setupFor, setSetupFor] = useState<string | null>(null);
   const dragDepth = useRef(0);
   const conversation = useRef(0);
   const endRef = useRef<HTMLDivElement>(null);
   const { t, lang } = useI18n();
   const { err } = useFormat();
 
-  useEffect(() => {
+  const loadProviders = () =>
     api
       .aiProviders()
       .then((list) => {
@@ -64,6 +67,9 @@ export function Assistant() {
         setProvider((p) => (list.some((x) => x.id === p && x.available) ? p : (list.find((x) => x.available)?.id ?? p)));
       })
       .catch((e) => setError(err(e)));
+
+  useEffect(() => {
+    loadProviders();
     api.getSettings().then(setSettings).catch(() => {});
     api.aiSkills().then(setSkills).catch(() => {});
     api.listTweaks().then(setTweaks).catch(() => {});
@@ -194,6 +200,7 @@ export function Assistant() {
             modelsError={modelsError}
             model={settings?.aiModels[provider] ?? ""}
             onModel={chooseModel}
+            onSetup={setSetupFor}
           />
         </div>
       </PageHeader>
@@ -251,7 +258,14 @@ export function Assistant() {
                   ))}
                 </div>
                 {providers && !current?.available && (
-                  <p className="mt-4 text-xs text-amber-300/90">{t("assistant.noAiHint")}</p>
+                  <p className="mt-4 text-xs text-amber-300/90">
+                    {t("assistant.noAiHint")}{" "}
+                    {current && (
+                      <button type="button" onClick={() => setSetupFor(current.id)} className="cursor-pointer underline underline-offset-2">
+                        {t("assistant.setup.configure", { name: current.label })}
+                      </button>
+                    )}
+                  </p>
                 )}
               </div>
             </div>
@@ -297,12 +311,20 @@ export function Assistant() {
             {error && (
               <div className="max-w-[85%] rounded-2xl border border-red-400/20 bg-red-500/10 px-4 py-3" role="alert">
                 <div className="text-xs font-medium text-red-200">{t("assistant.failed", { name: current?.label ?? t("assistant.theAi") })}</div>
+                {errorHint(error) && <p className="mt-1 text-xs text-red-200">{t(errorHint(error)!)}</p>}
                 <p className="mt-1 text-xs whitespace-pre-wrap text-red-300">{error}</p>
-                {messages.at(-1)?.role === "user" && (
-                  <button type="button" onClick={() => ask(messages)} className="mt-2 cursor-pointer text-xs text-red-100 underline underline-offset-2">
-                    {t("assistant.retry")}
-                  </button>
-                )}
+                <div className="mt-2 flex gap-4">
+                  {messages.at(-1)?.role === "user" && (
+                    <button type="button" onClick={() => ask(messages)} className="cursor-pointer text-xs text-red-100 underline underline-offset-2">
+                      {t("assistant.retry")}
+                    </button>
+                  )}
+                  {current && (
+                    <button type="button" onClick={() => setSetupFor(current.id)} className="cursor-pointer text-xs text-red-100 underline underline-offset-2">
+                      {t("assistant.setup.configure", { name: current.label })}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
             <div ref={endRef} />
@@ -337,6 +359,17 @@ export function Assistant() {
           onSend={() => send()}
         />
       </div>
+      {setupFor && providers?.some((p) => p.id === setupFor) && (
+        <ProviderSetup
+          provider={providers.find((p) => p.id === setupFor)!}
+          vision={attachments.some(isImage)}
+          onClose={() => setSetupFor(null)}
+          onChanged={(next) => {
+            if (next) setSettings(next);
+            loadProviders();
+          }}
+        />
+      )}
     </div>
   );
 }

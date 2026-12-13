@@ -2,8 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Provider, type Settings as SettingsData } from "../lib/api";
 import { PageHeader, buttonClass, primaryButtonClass } from "../components/PageHeader";
 import { Switch } from "../components/Switch";
+import { Tabs } from "./library/shared";
 import { useFormat } from "../components/format";
 import { useI18n, type Lang } from "../lib/i18n";
+import { motionPref, setMotionPref, systemPrefersReduced, useIndicator, type MotionPref } from "../lib/motion";
+import { play, setSfxEnabled, setSfxVolume, sfxEnabled, sfxVolume } from "../lib/sfx";
 
 const KEY_PROVIDERS: { id: string; label: string; url: string }[] = [
   { id: "groq", label: "Groq", url: "console.groq.com" },
@@ -29,6 +32,12 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
   const saveTimer = useRef<number | undefined>(undefined);
   const { t, lang, setLang } = useI18n();
   const { err } = useFormat();
+  const [sectionsRef, sectionPill] = useIndicator<HTMLElement>(settings && section);
+  const [langRef, langPill] = useIndicator<HTMLDivElement>(settings && section + lang);
+  // Réglages propres à l'interface : stockés dans le navigateur, pas dans settings.json.
+  const [motion, setMotion] = useState(motionPref);
+  const [sounds, setSounds] = useState(sfxEnabled);
+  const [volume, setVolume] = useState(sfxVolume);
 
   useEffect(() => {
     api.getSettings().then(setSettings).catch((e) => setStatus({ ok: false, text: err(e) }));
@@ -64,15 +73,18 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
       </PageHeader>
 
       <div className="grid grid-cols-[200px_1fr] gap-6">
-        <nav className="flex flex-col gap-1" aria-label={t("settings.sections")}>
+        <nav ref={sectionsRef} className="relative flex flex-col gap-1 self-start" aria-label={t("settings.sections")}>
+          <span aria-hidden style={sectionPill} className="absolute top-0 left-0 rounded-xl bg-white/10" />
           {SECTIONS.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setSection(s)}
               aria-current={section === s ? "true" : undefined}
-              className={`cursor-pointer rounded-xl px-3 py-2 text-left text-sm transition-colors ${
-                section === s ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+              data-active={section === s}
+              data-sfx="switch"
+              className={`relative cursor-pointer rounded-xl px-3 py-2 text-left text-sm transition-colors duration-300 ${
+                section === s ? "text-white" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
               }`}
             >
               {t(`settings.section.${s}`)}
@@ -84,7 +96,8 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
           {section === "general" && (
             <>
               <Row title={t("settings.language")} desc={t("settings.languageDesc")}>
-                <div role="group" aria-label={t("settings.language")} className="glass flex shrink-0 rounded-xl p-1">
+                <div ref={langRef} role="group" aria-label={t("settings.language")} className="glass relative flex shrink-0 rounded-xl p-1">
+                  <span aria-hidden style={langPill} className="absolute top-0 left-0 rounded-lg bg-white/10" />
                   {LANGS.map((l) => (
                     <button
                       key={l.id}
@@ -92,14 +105,65 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
                       lang={l.id}
                       onClick={() => setLang(l.id)}
                       aria-pressed={lang === l.id}
-                      className={`cursor-pointer rounded-lg px-3 py-1 text-xs transition-colors ${
-                        lang === l.id ? "bg-white/10 text-white" : "text-zinc-400 hover:text-zinc-200"
+                      data-active={lang === l.id}
+                      data-sfx="switch"
+                      className={`relative cursor-pointer rounded-lg px-3 py-1 text-xs transition-colors duration-300 ${
+                        lang === l.id ? "text-white" : "text-zinc-400 hover:text-zinc-200"
                       }`}
                     >
                       {l.label}
                     </button>
                   ))}
                 </div>
+              </Row>
+              <Row
+                title={t("settings.motion")}
+                desc={`${t("settings.motionDesc")}${systemPrefersReduced() ? ` ${t("settings.motionSystemReduced")}` : ""}`}
+              >
+                <div className="shrink-0">
+                  <Tabs<MotionPref>
+                    label={t("settings.motion")}
+                    value={motion}
+                    onChange={(v) => {
+                      setMotionPref(v);
+                      setMotion(v);
+                    }}
+                    items={[
+                      { id: "system", label: t("settings.motionSystem") },
+                      { id: "full", label: t("settings.motionFull") },
+                      { id: "reduced", label: t("settings.motionReduced") },
+                    ]}
+                  />
+                </div>
+              </Row>
+              <Row title={t("settings.sounds")} desc={t("settings.soundsDesc")}>
+                <Switch
+                  checked={sounds}
+                  onChange={(v) => {
+                    setSfxEnabled(v);
+                    setSounds(v);
+                  }}
+                  label={t("settings.sounds")}
+                />
+              </Row>
+              <Row title={t("settings.volume")} desc={t("settings.volumeDesc")}>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={volume}
+                  disabled={!sounds}
+                  onChange={(e) => {
+                    setSfxVolume(Number(e.target.value));
+                    setVolume(Number(e.target.value));
+                  }}
+                  onPointerUp={() => play("click")}
+                  onKeyUp={() => play("click")}
+                  aria-label={t("settings.volume")}
+                  aria-valuetext={t("common.percent", { value: Math.round(volume * 100) })}
+                  className="w-40 shrink-0 cursor-pointer accent-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-40"
+                />
               </Row>
               <Row title={t("settings.tray")} desc={t("settings.trayDesc")}>
                 <Switch checked={settings.minimizeToTray} onChange={(v) => update({ minimizeToTray: v })} label={t("settings.tray")} />
@@ -347,8 +411,14 @@ function RestorePointNow() {
     setState({ busy: true });
     api
       .runAction("restore_point")
-      .then((r) => setState({ busy: false, ok: true, text: r.message }))
-      .catch((e) => setState({ busy: false, ok: false, text: err(e) }));
+      .then((r) => {
+        setState({ busy: false, ok: true, text: r.message });
+        play("success");
+      })
+      .catch((e) => {
+        setState({ busy: false, ok: false, text: err(e) });
+        play("error");
+      });
   };
   return (
     <Row title={t("settings.restoreNow")} desc={t("settings.restoreNowDesc")}>

@@ -2,7 +2,7 @@ use super::blocking;
 use crate::{
     error::AppError,
     settings,
-    tweaks::{self, actions, boost, dns},
+    tweaks::{self, actions, boost, dns, netdiag},
 };
 
 #[tauri::command]
@@ -48,4 +48,30 @@ pub async fn dns_latencies() -> Result<Vec<(&'static str, Option<u32>)>, AppErro
 #[tauri::command]
 pub async fn run_boost() -> Result<Vec<String>, AppError> {
     blocking(|| boost::run(&settings::load())).await
+}
+
+#[tauri::command]
+pub async fn net_adapter() -> Result<Option<netdiag::Adapter>, AppError> {
+    blocking(netdiag::adapter).await?
+}
+
+/// Un aller-retour vers la passerelle (graphique temps réel de l'onglet Réseau).
+#[tauri::command]
+pub async fn net_ping(ip: String, port: u16) -> Result<Option<f64>, AppError> {
+    let addr = netdiag::parse_addr(&ip, port)?;
+    blocking(move || netdiag::ping(addr)).await
+}
+
+#[tauri::command]
+pub async fn net_diagnose(gateway: Option<String>, port: Option<u16>) -> Result<netdiag::Diagnosis, AppError> {
+    let gateway = match (gateway, port) {
+        (Some(ip), Some(port)) => Some(netdiag::parse_addr(&ip, port)?),
+        _ => None,
+    };
+    blocking(move || netdiag::diagnose(gateway)).await
+}
+
+#[tauri::command]
+pub async fn net_bufferbloat() -> Result<netdiag::Bufferbloat, AppError> {
+    blocking(netdiag::bufferbloat).await?
 }

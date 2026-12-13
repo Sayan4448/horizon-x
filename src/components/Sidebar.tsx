@@ -1,6 +1,7 @@
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 import { useI18n } from "../lib/i18n";
+import { useIndicator } from "../lib/motion";
 
 export type Page = "library" | "optimizer" | "assistant" | "specs" | "settings";
 
@@ -21,6 +22,7 @@ interface Props {
 
 export function Sidebar({ page, onNavigate, elevated, onElevate }: Props) {
   const { t } = useI18n();
+  const [navRef, pill] = useIndicator<HTMLElement>(page);
   return (
     <aside className="glass m-3 mr-0 flex w-60 shrink-0 flex-col overflow-y-auto rounded-2xl p-4">
       <div className="mb-8 flex items-center gap-3 px-2 pt-1">
@@ -31,7 +33,13 @@ export function Sidebar({ page, onNavigate, elevated, onElevate }: Props) {
         </div>
       </div>
 
-      <nav className="flex flex-col gap-1">
+      <nav ref={navRef} className="relative flex flex-col gap-1">
+        {/* Pastille de l'item actif : glisse d'un item à l'autre. */}
+        <span
+          aria-hidden
+          style={pill}
+          className="absolute top-0 left-0 rounded-xl bg-white/10 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.08)] before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent before:shadow-[0_0_10px_var(--color-accent)]"
+        />
         {ITEMS.map((item) => {
           const active = item.id === page;
           return (
@@ -40,14 +48,12 @@ export function Sidebar({ page, onNavigate, elevated, onElevate }: Props) {
               type="button"
               onClick={() => onNavigate(item.id)}
               aria-current={active ? "page" : undefined}
-              className={`relative flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors duration-150 ${
-                active
-                  ? "bg-white/10 text-white shadow-[inset_0_1px_0_0_rgb(255_255_255/0.08)]"
-                  : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+              data-active={active}
+              className={`relative flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors duration-300 ${
+                active ? "text-white" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
               }`}
             >
-              {active && <span className="absolute top-2.5 bottom-2.5 left-0 w-0.5 rounded-full bg-accent" />}
-              <span className={active ? "text-accent" : ""}>
+              <span className={`transition-colors duration-300 ${active ? "text-accent" : ""}`}>
                 <Icon d={item.icon} />
               </span>
               {t(`sidebar.${item.id}`)}

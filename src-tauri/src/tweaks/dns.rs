@@ -35,8 +35,10 @@ pub struct DnsStatus {
     pub active: Option<&'static str>,
 }
 
-fn powershell(script: &str) -> Result<String, AppError> {
-    let out = sys::run("powershell", &["-NoProfile", "-NonInteractive", "-Command", script])?;
+/// Sortie forcée en UTF-8 : sinon les noms de carte accentués arrivent abîmés (page de code OEM).
+pub(super) fn powershell(script: &str) -> Result<String, AppError> {
+    let script = format!("[Console]::OutputEncoding = [Text.Encoding]::UTF8; {script}");
+    let out = sys::run("powershell", &["-NoProfile", "-NonInteractive", "-Command", &script])?;
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 

@@ -1,30 +1,64 @@
+import { useRef, type PointerEvent } from "react";
 import { api, type Game } from "../../lib/api";
 import { ArtImage } from "../../components/ArtImage";
 import { LaunchFeedback, useLaunch } from "./shared";
 import { useI18n } from "../../lib/i18n";
+import { reducedMotion, useFlip } from "../../lib/motion";
 
-export function GameGrid({ games }: { games: Game[] | null }) {
+/** Délai de survol avant de mettre un poster à la une (évite de tout faire défiler en traversant la grille). */
+const FEATURE_DWELL = 280;
+
+export function GameGrid({ games, onFeature }: { games: Game[] | null; onFeature: (g: Game) => void }) {
+  // Filtre ou recherche : les posters restants glissent vers leur nouvelle place.
+  const ref = useFlip<HTMLDivElement>(games);
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-5">
+    <div ref={ref} className="relative grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-5">
       {games === null &&
         Array.from({ length: 8 }, (_, i) => <div key={i} className="glass aspect-[2/3] animate-pulse rounded-2xl" aria-hidden />)}
-      {games?.map((g, i) => <GameCard key={g.id} game={g} delay={Math.min(i, 12) * 35} />)}
+      {games?.map((g, i) => <GameCard key={g.id} game={g} delay={Math.min(i, 12) * 35} onFeature={onFeature} />)}
     </div>
   );
 }
 
-function GameCard({ game, delay }: { game: Game; delay: number }) {
+function GameCard({ game, delay, onFeature }: { game: Game; delay: number; onFeature: (g: Game) => void }) {
   const { t } = useI18n();
   const { busy, steps, error, launch } = useLaunch(() => api.launchGame(game.id, game.launchUri));
+  const dwell = useRef<number | undefined>(undefined);
+
+  /** Inclinaison et reflet qui suivent le pointeur (variables CSS lues par l'utilitaire tilt). */
+  const tilt = (e: PointerEvent<HTMLButtonElement>) => {
+    if (reducedMotion()) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    const s = e.currentTarget.style;
+    s.setProperty("--ry", `${(x - 0.5) * 10}deg`);
+    s.setProperty("--rx", `${(0.5 - y) * 8}deg`);
+    s.setProperty("--mx", `${x * 100}%`);
+    s.setProperty("--my", `${y * 100}%`);
+  };
+  const enter = () => {
+    clearTimeout(dwell.current);
+    dwell.current = window.setTimeout(() => onFeature(game), FEATURE_DWELL);
+  };
+  const leave = (e: PointerEvent<HTMLButtonElement>) => {
+    clearTimeout(dwell.current);
+    for (const v of ["--rx", "--ry"]) e.currentTarget.style.removeProperty(v);
+  };
 
   return (
-    <div className="group animate-rise" style={{ animationDelay: `${delay}ms` }}>
+    <div data-flip={game.id} className="group animate-rise" style={{ animationDelay: `${delay}ms` }}>
       <button
         type="button"
         onClick={launch}
+        onPointerEnter={enter}
+        onPointerMove={tilt}
+        onPointerLeave={leave}
+        onFocus={() => onFeature(game)}
         disabled={busy}
+        data-sfx="launch"
         aria-label={t("library.playGame", { name: game.name })}
-        className="glass shine relative block aspect-[2/3] w-full cursor-pointer overflow-hidden rounded-2xl transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-out-expo)] group-hover:-translate-y-1.5 group-hover:border-accent/50 group-hover:shadow-[0_20px_50px_-15px_var(--color-accent)] focus-visible:-translate-y-1.5 disabled:cursor-wait"
+        className="glass shine tilt relative block aspect-[2/3] w-full cursor-pointer overflow-hidden rounded-2xl group-hover:border-accent/50 group-hover:shadow-[0_20px_50px_-15px_var(--color-accent)] group-hover:[--lift:-6px] focus-visible:[--lift:-6px] disabled:cursor-wait"
       >
         <ArtImage
           candidates={game.art.cover}

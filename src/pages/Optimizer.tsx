@@ -10,7 +10,7 @@ import { PageHeader, buttonClass } from "../components/PageHeader";
 import { Switch } from "../components/Switch";
 import { Icon } from "../components/Icon";
 import { Badge } from "./optimizer/Badge";
-import { DnsPanel } from "./optimizer/DnsPanel";
+import { NetworkPanel } from "./optimizer/NetworkPanel";
 import { BoostPanel } from "./optimizer/BoostPanel";
 import { ProcessPanel } from "./optimizer/ProcessPanel";
 import { useFormat } from "../components/format";
@@ -98,7 +98,12 @@ export function Optimizer({ elevated, onElevate }: Props) {
         </div>
       </div>
 
-      {category === "network" && <DnsPanel elevated={elevated} onElevate={onElevate} />}
+      {category === "network" && (
+        <>
+          <NetworkPanel elevated={elevated} onElevate={onElevate} />
+          <div className="dot mb-3 text-[11px] text-accent-2">{t("net.tweaks")}</div>
+        </>
+      )}
 
       <div key={category} className="grid animate-rise grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-3">
         {tweaks === null &&
@@ -160,6 +165,8 @@ function TweakCard({ tweak, onChange }: { tweak: TweakState; onChange: (t: Tweak
   const { t } = useI18n();
   const { err, backend } = useFormat();
   const label = backend(`tweak.${tweak.id}.label`, tweak.label);
+  // Conseil « quand l'activer », pour les réglages qui en ont un (réseau).
+  const when = backend(`tweak.${tweak.id}.when`, "");
 
   const toggle = (enabled: boolean) => {
     setBusy(true);
@@ -180,6 +187,7 @@ function TweakCard({ tweak, onChange }: { tweak: TweakState; onChange: (t: Tweak
       <div className="min-w-0 flex-1">
         <h3 className="text-sm font-medium text-white">{label}</h3>
         <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{backend(`tweak.${tweak.id}.description`, tweak.description)}</p>
+        {when && <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">{when}</p>}
         <div className="mt-3 flex flex-wrap gap-1.5">
           {tweak.needsAdmin && <Badge>{t("common.admin")}</Badge>}
           {tweak.needsReboot && <Badge>{t("optimizer.reboot")}</Badge>}

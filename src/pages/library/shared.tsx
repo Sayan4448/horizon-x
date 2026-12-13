@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormat } from "../../components/format";
 import { useI18n } from "../../lib/i18n";
+import { useIndicator } from "../../lib/motion";
+import { play } from "../../lib/sfx";
 
 /**
  * Lance une action qui renvoie les étapes du mode Boost, les affiche quelques secondes,
@@ -20,10 +22,13 @@ export function useLaunch(run: () => Promise<string[]>) {
     clearTimeout(timer.current);
     run()
       .then((s) => {
-        setSteps(s);
+        setSteps(s ?? []);
         timer.current = window.setTimeout(() => setSteps([]), 4000);
       })
-      .catch((e) => setError(err(e)))
+      .catch((e) => {
+        setError(err(e));
+        play("error");
+      })
       .finally(() => setBusy(false));
   };
   return { busy, steps, error, launch };
@@ -98,18 +103,22 @@ export function Tabs<T extends string>({
   onChange: (id: T) => void;
   label: string;
 }) {
+  const [ref, pill] = useIndicator<HTMLDivElement>(value);
   return (
-    <div role="group" aria-label={label} className="glass flex flex-wrap rounded-xl p-1">
+    <div ref={ref} role="group" aria-label={label} className="glass relative flex flex-wrap rounded-xl p-1">
+      <span aria-hidden style={pill} className="absolute top-0 left-0 rounded-lg bg-white/10" />
       {items.map((t) => (
         <button
           key={t.id}
           type="button"
           onClick={() => onChange(t.id)}
           aria-pressed={value === t.id}
+          data-active={value === t.id}
+          data-sfx="switch"
           disabled={t.disabled}
           title={t.title}
-          className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
-            value === t.id ? "bg-white/10 text-white" : "text-zinc-400 hover:text-zinc-200"
+          className={`relative flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs transition-colors duration-300 disabled:cursor-not-allowed disabled:opacity-35 ${
+            value === t.id ? "text-white" : "text-zinc-400 hover:text-zinc-200"
           }`}
         >
           {t.label}

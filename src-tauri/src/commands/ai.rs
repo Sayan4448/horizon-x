@@ -1,6 +1,6 @@
 use super::blocking;
 use crate::{
-    ai::{self, context, skills},
+    ai::{self, context, setup, skills},
     error::AppError,
 };
 
@@ -27,4 +27,52 @@ pub async fn ai_ask(request: ai::AskRequest) -> Result<String, AppError> {
 #[tauri::command]
 pub async fn ai_write_file(path: String, content: String) -> Result<String, AppError> {
     blocking(move || context::write_file(&path, &content)).await?
+}
+
+#[tauri::command]
+pub async fn ai_install_plan(provider: String) -> Result<Option<setup::InstallPlan>, AppError> {
+    blocking(move || setup::install_plan(&provider)).await
+}
+
+#[tauri::command]
+pub async fn ai_install(provider: String) -> Result<setup::InstallResult, AppError> {
+    blocking(move || setup::install(&provider)).await?
+}
+
+#[tauri::command]
+pub async fn ai_cli_status(provider: String) -> Result<setup::CliStatus, AppError> {
+    blocking(move || setup::cli_status(&provider)).await?
+}
+
+#[tauri::command]
+pub async fn ai_login(provider: String) -> Result<(), AppError> {
+    blocking(move || setup::login(&provider)).await?
+}
+
+#[tauri::command]
+pub async fn ai_open_key_page(provider: String) -> Result<(), AppError> {
+    blocking(move || setup::open_key_page(&provider)).await?
+}
+
+#[tauri::command]
+pub async fn ai_test(provider: String) -> Result<setup::TestResult, AppError> {
+    blocking(move || setup::test(&provider)).await?
+}
+
+#[tauri::command]
+pub async fn ai_recommended_models(provider: String, vision: bool) -> Result<Vec<setup::Recommended>, AppError> {
+    blocking(move || setup::recommended(&provider, vision)).await?
+}
+
+#[tauri::command]
+pub async fn ai_pull_suggestion() -> Result<&'static str, AppError> {
+    blocking(setup::pull_suggestion).await
+}
+
+#[tauri::command]
+pub async fn ai_pull(model: String, on_progress: tauri::ipc::Channel<setup::PullProgress>) -> Result<(), AppError> {
+    blocking(move || setup::pull(&model, |p| {
+        let _ = on_progress.send(p);
+    }))
+    .await?
 }

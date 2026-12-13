@@ -84,6 +84,10 @@ fn main() {
             optimizer::dns_status,
             optimizer::dns_set,
             optimizer::dns_latencies,
+            optimizer::net_adapter,
+            optimizer::net_ping,
+            optimizer::net_diagnose,
+            optimizer::net_bufferbloat,
             optimizer::run_boost,
             system::system_specs,
             system::monitor_live,
@@ -99,6 +103,15 @@ fn main() {
             c_ai::ai_skills,
             c_ai::ai_ask,
             c_ai::ai_write_file,
+            c_ai::ai_install_plan,
+            c_ai::ai_install,
+            c_ai::ai_cli_status,
+            c_ai::ai_login,
+            c_ai::ai_open_key_page,
+            c_ai::ai_test,
+            c_ai::ai_recommended_models,
+            c_ai::ai_pull_suggestion,
+            c_ai::ai_pull,
         ])
         .run(tauri::generate_context!())
         .expect("échec du démarrage de Horizon X");

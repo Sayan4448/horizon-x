@@ -2,6 +2,22 @@
 
 Toutes les évolutions notables de Horizon X. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.2] — 2026-12-13
+
+### Ajouté
+
+- **Animations fluides** : jeu « À la une » en fondu enchaîné au survol d'un poster, posters inclinés avec reflet, grille qui se réorganise en douceur, transitions de page, pastilles qui glissent, compteurs animés. Réglage Système / Complètes / Réduites dans Paramètres.
+- **Effets sonores** calmes (désactivés par défaut), avec volume réglable ; vos propres fichiers dans `public/sfx/` remplacent les sons synthétisés.
+- **Onglet Réseau refait** : état de la connexion, ping et gigue en direct, latence vers des serveurs de jeux par région avec région conseillée, comparaison avant/après, test de bufferbloat, DNS conseillé d'après la mesure.
+- **Assistant IA** : installation des fournisseurs en un clic (winget, npm, pip), panneau de configuration (connexion, modèle, clé, URL locale), modèles conseillés selon votre PC, téléchargement d'un modèle Ollama, test de connexion.
+- **Installation automatique des mises à jour** au démarrage (désactivable).
+
+## [1.0.1] — 2026-12-13
+
+### Corrigé
+
+- Versions des plugins de mise à jour alignées entre l'interface et le moteur Rust (la 1.0.0 n'a pas pu être construite).
+
 ## [1.0.0] — 2026-12-13
 
 Première version publique.
@@ -16,4 +32,6 @@ Première version publique.
 - **Mise à jour automatique** depuis GitHub Releases, avec vérification de signature.
 - Assistant de premier démarrage, interface en français et en anglais.
 
+[1.0.2]: https://github.com/Sayan4448/horizon-x/releases/tag/v1.0.2
+[1.0.1]: https://github.com/Sayan4448/horizon-x/releases/tag/v1.0.1
 [1.0.0]: https://github.com/Sayan4448/horizon-x/releases/tag/v1.0.0

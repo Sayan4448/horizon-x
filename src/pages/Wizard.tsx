@@ -4,6 +4,7 @@ import { buttonClass, primaryButtonClass } from "../components/PageHeader";
 import { Icon } from "../components/Icon";
 import { useFormat } from "../components/format";
 import { useI18n } from "../lib/i18n";
+import { play } from "../lib/sfx";
 
 type Step = "welcome" | "categories" | "review" | "done";
 const STEPS: Step[] = ["welcome", "categories", "review", "done"];
@@ -80,6 +81,7 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
     }
     setResults(out);
     setProgress(null);
+    play(out.some((r) => r.error) ? "error" : "success");
     setStep("done");
   };
 
@@ -94,7 +96,7 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
             {STEPS.map((s, i) => (
               <span
                 key={s}
-                className={`h-1.5 rounded-full transition-all duration-300 ${i <= index ? "w-6 bg-accent" : "w-1.5 bg-white/15"}`}
+                className={`h-1.5 rounded-full transition-all duration-500 ease-[var(--ease-out-expo)] ${i <= index ? "w-6 bg-accent" : "w-1.5 bg-white/15"}`}
               />
             ))}
           </div>
@@ -208,7 +210,7 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
 
             {progress !== null && (
               <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/5">
-                <div className="h-full bg-gradient-to-r from-accent to-accent-2 transition-[width] duration-300" style={{ width: `${progress * 100}%` }} />
+                <div className="h-full bg-gradient-to-r from-accent to-accent-2 transition-[width] duration-500 ease-[var(--ease-out-expo)]" style={{ width: `${progress * 100}%` }} />
               </div>
             )}
 

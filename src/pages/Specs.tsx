@@ -7,6 +7,7 @@ import { Diagnostic } from "./specs/Diagnostic";
 import { Bar, Card, Stats, formatUptime, gb as toGb } from "./specs/ui";
 import { useFormat } from "../components/format";
 import { useI18n } from "../lib/i18n";
+import { useCountUp } from "../lib/motion";
 
 const HISTORY = 60;
 
@@ -87,7 +88,9 @@ export function Specs() {
       <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <LiveCard
           label={t("specs.cpu")}
-          value={live ? num(live.cpuPercent) : "—"}
+          value={live ? live.cpuPercent : null}
+          format={(v) => num(v)}
+          delay={0}
           unit="%"
           sub={live?.cpuMhz ? `${num(live.cpuMhz / 1000, 2)} GHz` : undefined}
           values={history.cpu}
@@ -95,7 +98,9 @@ export function Specs() {
         />
         <LiveCard
           label={t("specs.gpu")}
-          value={live?.gpuPercent != null ? num(live.gpuPercent) : "—"}
+          value={live?.gpuPercent ?? null}
+          format={(v) => num(v)}
+          delay={60}
           unit={live?.gpuPercent != null ? "%" : ""}
           sub={live && live.gpuPercent === null ? t("specs.unavailable") : undefined}
           values={history.gpu}
@@ -104,7 +109,9 @@ export function Specs() {
         />
         <LiveCard
           label={t("specs.memory")}
-          value={gb(ramUsed)}
+          value={ramUsed}
+          format={gb}
+          delay={120}
           unit={`/ ${gb(ramTotal)} ${gbUnitText}`}
           sub={pct((ramUsed / ramTotal) * 100)}
           values={history.ram}
@@ -112,7 +119,9 @@ export function Specs() {
         />
         <LiveCard
           label="VRAM"
-          value={vramUsed !== null ? gb(vramUsed) : "—"}
+          value={vramUsed}
+          format={gb}
+          delay={180}
           unit={vramUsed !== null && vramTotal ? `/ ${gb(vramTotal)} ${gbUnitText}` : vramUsed !== null ? gbUnitText : ""}
           sub={
             vramUsed === null
@@ -207,7 +216,9 @@ export function Specs() {
 
 interface LiveCardProps {
   label: string;
-  value: string;
+  value: number | null;
+  format: (v: number) => string;
+  delay: number;
   unit: string;
   sub?: string;
   values: number[];
@@ -215,16 +226,17 @@ interface LiveCardProps {
   color?: string;
 }
 
-function LiveCard({ label, value, unit, sub, values, max, color }: LiveCardProps) {
+function LiveCard({ label, value, format, delay, unit, sub, values, max, color }: LiveCardProps) {
   const { t } = useI18n();
+  const shown = useCountUp(value ?? 0, 700);
   return (
-    <section className="glass shine overflow-hidden rounded-3xl p-5 pb-0">
+    <section className="glass shine animate-rise overflow-hidden rounded-3xl p-5 pb-0" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="dot text-[11px] text-accent-2">{label}</span>
         {sub && <span className="text-xs text-zinc-500">{sub}</span>}
       </div>
       <div className="mt-2 flex items-baseline gap-1.5">
-        <span className="dot text-3xl leading-none text-white tabular-nums">{value}</span>
+        <span className="dot text-3xl leading-none text-white tabular-nums">{value === null ? "—" : format(shown)}</span>
         <span className="text-xs text-zinc-500">{unit}</span>
       </div>
       <Sparkline values={values} max={max} color={color} label={t("specs.history", { label })} className="-mx-5 mt-3 h-16 w-[calc(100%+2.5rem)]" />

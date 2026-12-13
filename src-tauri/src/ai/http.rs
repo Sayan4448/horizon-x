@@ -27,6 +27,18 @@ fn server_error(url: &str, status: u16, body: &Value) -> AppError {
     AppError::Io(format!("{url} : HTTP {status} : {detail}{hint}"))
 }
 
+/// Erreur réseau lisible : délai dépassé ou serveur injoignable (hors ligne, serveur local arrêté).
+fn transport_error(url: &str, e: &ureq::Error) -> AppError {
+    let hint = match e {
+        ureq::Error::Timeout(_) => "délai dépassé (timeout)",
+        ureq::Error::HostNotFound | ureq::Error::ConnectionFailed => "serveur injoignable (hors ligne ?)",
+        ureq::Error::Io(io) if io.kind() == std::io::ErrorKind::TimedOut => "délai dépassé (timeout)",
+        ureq::Error::Io(_) => "serveur injoignable (hors ligne ?)",
+        _ => "",
+    };
+    AppError::Io(if hint.is_empty() { format!("{url} : {e}") } else { format!("{url} : {hint} : {e}") })
+}
+
 fn send(url: &str, key: Option<&str>, body: Option<&Value>, timeout: u64) -> Result<Value, AppError> {
     let agent = net::agent(timeout);
     let mut resp = match body {
@@ -45,7 +57,7 @@ fn send(url: &str, key: Option<&str>, body: Option<&Value>, timeout: u64) -> Res
             req.call()
         }
     }
-    .map_err(|e| AppError::Io(format!("{url} : {e}")))?;
+    .map_err(|e| transport_error(url, &e))?;
     let status = resp.status().as_u16();
     let json: Value = resp.body_mut().read_json().unwrap_or(Value::Null);
     if !(200..300).contains(&status) {
@@ -100,4 +112,26 @@ pub fn ollama_chat(url: &str, model: &str, messages: &[ChatMessage]) -> Result<S
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty())
         .ok_or_else(|| AppError::Io("réponse vide du modèle".into()))
+}
+
+/// Télécharge un modèle Ollama (`/api/pull`) en relayant la progression ligne par ligne.
+pub fn ollama_pull(url: &str, model: &str, mut on: impl FnMut(super::setup::PullProgress)) -> Result<(), AppError> {
+    use std::io::BufRead;
+    let endpoint = format!("{url}/api/pull");
+    // Plusieurs Go à télécharger : délai large.
+    let mut resp = net::agent(6 * 3600).post(&endpoint).send_json(json!({ "model": model, "stream": true })).map_err(|e| transport_error(&endpoint, &e))?;
+    let status = resp.status().as_u16();
+    if !(200..300).contains(&status) {
+        let body: Value = resp.body_mut().read_json().unwrap_or(Value::Null);
+        return Err(server_error(&endpoint, status, &body));
+    }
+    for line in std::io::BufReader::new(resp.body_mut().as_reader()).lines() {
+        let line = line.map_err(|e| AppError::Io(format!("{endpoint} : {e}")))?;
+        let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
+        if let Some(err) = v["error"].as_str() {
+            return Err(AppError::Io(format!("ollama pull {model} : {err}")));
+        }
+        on(super::setup::PullProgress { status: v["status"].as_str().unwrap_or_default().to_owned(), completed: v["completed"].as_u64(), total: v["total"].as_u64() });
+    }
+    Ok(())
 }

@@ -4,6 +4,7 @@
 mod cli;
 pub mod context;
 mod http;
+pub mod setup;
 pub mod skills;
 
 use crate::{error::AppError, settings};
@@ -11,7 +12,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     thread,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -163,7 +164,6 @@ fn is_text(a: &Attachment) -> bool {
 
 pub fn ask(req: AskRequest) -> Result<String, AppError> {
     let provider = def(&req.provider)?;
-    let s = settings::load();
 
     let mut system = skills::BASE_PROMPT.to_owned();
     if let Some(skill) = req.skill.as_deref().and_then(skills::get) {
@@ -210,11 +210,19 @@ pub fn ask(req: AskRequest) -> Result<String, AppError> {
         chat.push(http::ChatMessage { role, text, images });
     }
 
+    let result = dispatch(provider, &chat, &image_files, &work_dir);
+    let _ = fs::remove_dir_all(&work_dir);
+    result
+}
+
+/// Envoie la conversation au fournisseur, avec le modèle choisi ou son défaut.
+fn dispatch(provider: &ProviderDef, chat: &[http::ChatMessage], images: &[PathBuf], work_dir: &Path) -> Result<String, AppError> {
+    let s = settings::load();
     let model = chosen_model(provider.id);
-    let result = match provider.transport {
+    match provider.transport {
         Transport::Cli(bin) => {
             let mut prompt = String::new();
-            for m in &chat {
+            for m in chat {
                 let who = match m.role {
                     "system" => "Consignes",
                     "assistant" => "Assistant",
@@ -223,14 +231,14 @@ pub fn ask(req: AskRequest) -> Result<String, AppError> {
                 prompt += &format!("### {who}\n{}\n\n", m.text);
             }
             prompt += "### Assistant\n";
-            cli::ask(provider.id, bin, model.as_deref(), &prompt, &image_files, &work_dir)
+            cli::ask(provider.id, bin, model.as_deref(), &prompt, images, work_dir)
         }
         Transport::Ollama => {
             let model = match model {
                 Some(m) => m,
                 None => http::ollama_models(&s.ollama_url)?.into_iter().next().ok_or_else(|| AppError::NotFound("aucun modèle Ollama installé".into()))?,
             };
-            http::ollama_chat(&s.ollama_url, &model, &chat)
+            http::ollama_chat(&s.ollama_url, &model, chat)
         }
         Transport::LmStudio => {
             let base = format!("{}/v1", s.lmstudio_url);
@@ -238,7 +246,7 @@ pub fn ask(req: AskRequest) -> Result<String, AppError> {
                 Some(m) => m,
                 None => http::openai_models(&base, None)?.into_iter().next().ok_or_else(|| AppError::NotFound("aucun modèle chargé dans LM Studio".into()))?,
             };
-            http::openai_chat(&base, None, &model, &chat)
+            http::openai_chat(&base, None, &model, chat)
         }
         Transport::OpenAi(base, default_model) => {
             let key = settings::secret(provider.id).ok_or_else(|| AppError::Invalid(format!("clé API {} manquante : Paramètres › IA", provider.label)))?;
@@ -250,11 +258,9 @@ pub fn ask(req: AskRequest) -> Result<String, AppError> {
                     list.iter().find(|m| m.ends_with(":free")).or(list.first()).cloned().ok_or_else(|| AppError::NotFound("aucun modèle disponible".into()))?
                 }
             };
-            http::openai_chat(base, Some(&key), &model, &chat)
+            http::openai_chat(base, Some(&key), &model, chat)
         }
-    };
-    let _ = fs::remove_dir_all(&work_dir);
-    result
+    }
 }
 
 #[cfg(test)]

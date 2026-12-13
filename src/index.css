@@ -10,6 +10,40 @@
 
   --animate-rise: rise 0.5s var(--ease-out-expo) both;
   --animate-pulse-dot: pulse-dot 1.4s ease-in-out infinite;
+  /* À la une : l'ancien fond rétrécit et s'estompe, le nouveau s'agrandit depuis un flou. */
+  --animate-hero-in: hero-in 0.7s var(--ease-out-expo) both;
+  --animate-hero-out: hero-out 0.6s var(--ease-out-expo) both;
+  --animate-slide-in: slide-in 0.6s var(--ease-out-expo) 0.08s both;
+
+  @keyframes hero-in {
+    from {
+      opacity: 0;
+      transform: scale(1.06);
+      filter: blur(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+  @keyframes hero-out {
+    to {
+      opacity: 0;
+      transform: scale(0.94);
+      filter: blur(6px);
+    }
+  }
+  @keyframes slide-in {
+    from {
+      opacity: 0;
+      transform: translateX(-18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 
   @keyframes rise {
     from {
@@ -121,8 +155,62 @@ textarea {
   background-clip: padding-box;
 }
 
+/* Poster : légère inclinaison 3D et reflet qui suit le pointeur (variables posées par GameGrid). */
+@utility tilt {
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
+  transition:
+    transform 0.5s var(--ease-out-expo),
+    box-shadow 0.3s var(--ease-out-expo),
+    border-color 0.3s var(--ease-out-expo);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.22), transparent 55%);
+    opacity: 0;
+    transition: opacity 0.4s var(--ease-out-expo);
+  }
+  &:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Changement de page : l'ancienne s'efface en glissant vers le haut, la nouvelle monte (animate-rise). */
+::view-transition-old(page) {
+  animation: page-out 0.22s var(--ease-out-expo) both;
+}
+::view-transition-new(page) {
+  animation: page-in 0.45s var(--ease-out-expo) both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Animations réduites : réglage de Windows (sauf si l'app force « Complètes ») ou de l'app. */
 @media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+:root[data-motion="reduced"] {
   *,
+  *::before,
   *::after {
     transition: none !important;
     animation: none !important;

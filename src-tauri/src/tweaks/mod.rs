@@ -4,6 +4,7 @@ pub mod actions;
 pub mod boost;
 pub mod dns;
 mod nagle;
+pub mod netdiag;
 pub mod power;
 mod registry;
 

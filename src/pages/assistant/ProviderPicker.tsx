@@ -16,10 +16,12 @@ interface Props {
   modelsError: string | null;
   model: string;
   onModel: (model: string) => void;
+  /** Ouvre le panneau d'installation / configuration d'un fournisseur. */
+  onSetup: (id: string) => void;
 }
 
 /** Menu déroulant des fournisseurs IA groupés, avec sous-sélecteur de modèle pour local/cloud. */
-export function ProviderPicker({ providers, value, onChange, models, modelsError, model, onModel }: Props) {
+export function ProviderPicker({ providers, value, onChange, models, modelsError, model, onModel, onSetup }: Props) {
   const [open, setOpen] = useState(false);
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
@@ -96,32 +98,47 @@ export function ProviderPicker({ providers, value, onChange, models, modelsError
                 <div key={group} className="mb-1 last:mb-0">
                   <div className="dot px-2 pt-2 pb-1 text-[10px] text-zinc-500">{title}</div>
                   {items.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      role="option"
-                      aria-selected={p.id === value}
-                      disabled={!p.available}
-                      onClick={() => {
-                        onChange(p.id);
-                        setOpen(false);
-                      }}
-                      className={`flex w-full cursor-pointer items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed ${
-                        p.id === value ? "bg-accent/15" : "hover:bg-white/5"
-                      }`}
-                    >
-                      <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${p.available ? "bg-accent-2" : "bg-zinc-600"}`} />
-                      <span className="min-w-0 flex-1">
-                        <span className={`block text-sm ${p.available ? "text-white" : "text-zinc-500"}`}>{p.label}</span>
-                        <span className="block truncate text-[11px] text-zinc-500" title={p.detail}>
-                          {p.available && p.model ? `${p.model} · ` : ""}
-                          {p.detail}
+                    <div key={p.id} className={`flex items-start rounded-xl transition-colors ${p.id === value ? "bg-accent/15" : "hover:bg-white/5"}`}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={p.id === value}
+                        onClick={() => {
+                          // Indisponible : le panneau propose d'installer ou de configurer.
+                          if (p.available) onChange(p.id);
+                          else onSetup(p.id);
+                          setOpen(false);
+                        }}
+                        className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 px-2.5 py-2 text-left"
+                      >
+                        <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${p.available ? "bg-accent-2" : "bg-zinc-600"}`} />
+                        <span className="min-w-0 flex-1">
+                          <span className={`block text-sm ${p.available ? "text-white" : "text-zinc-500"}`}>{p.label}</span>
+                          <span className="block truncate text-[11px] text-zinc-500" title={p.detail}>
+                            {p.available && p.model ? `${p.model} · ` : ""}
+                            {p.detail}
+                          </span>
+                          {!p.available && (
+                            <span className="block text-[11px] text-accent-2">{t(p.needsKey ? "assistant.setup.addKeyHint" : "assistant.setup.installHint")}</span>
+                          )}
                         </span>
-                        {!p.available && p.needsKey && (
-                          <span className="block text-[11px] text-accent-2">{t("assistant.addKeyHint")}</span>
-                        )}
-                      </span>
-                    </button>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSetup(p.id);
+                          setOpen(false);
+                        }}
+                        aria-label={t("assistant.setup.configure", { name: p.label })}
+                        title={t("assistant.setup.configure", { name: p.label })}
+                        className="mt-1 mr-1 cursor-pointer rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-white/10 hover:text-white"
+                      >
+                        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                          <circle cx="12" cy="12" r="3" />
+                          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+                        </svg>
+                      </button>
+                    </div>
                   ))}
                 </div>
               );
