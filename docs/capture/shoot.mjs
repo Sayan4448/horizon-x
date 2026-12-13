@@ -57,15 +57,31 @@ for (const lang of ["fr", "en"]) {
     writeFileSync(join(OUT, `${name}${suffix}.png`), Buffer.from(data, "base64"));
     console.log("saved", name + suffix);
   };
-  await shot("library");
-  await evaluate(nav(1)); await sleep(1500); await shot("optimizer");
-  await evaluate(nav(3)); await sleep(12000); await shot("specs");
-  await evaluate(nav(2)); await sleep(1500);
-  await evaluate(`document.querySelector("textarea").focus()`);
-  await send("Input.insertText", { text: lang === "fr" ? "Comment gagner des FPS dans Neon Drift ?" : "How can I get more FPS in Neon Drift?" });
-  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
-  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-  await sleep(2000); await shot("assistant");
+  // Un rechargement HMR pendant l'attente ramène l'app à la Bibliothèque : on recommence l'étape.
+  const stage = async (name, idx, wait, before = async () => {}) => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const origin = await evaluate("performance.timeOrigin");
+      await evaluate(nav(idx));
+      await sleep(1500);
+      await before();
+      await sleep(wait);
+      const same = (await evaluate("performance.timeOrigin")) === origin;
+      const active = await evaluate(`document.querySelectorAll("aside nav button")[${idx}].getAttribute("aria-current")`);
+      if (same && active === "page") return shot(name);
+      await sleep(2500);
+    }
+    throw new Error(`capture ${name} instable`);
+  };
+  const ask = async () => {
+    await evaluate(`document.querySelector("textarea").focus()`);
+    await send("Input.insertText", { text: lang === "fr" ? "Comment gagner des FPS dans Neon Drift ?" : "How can I get more FPS in Neon Drift?" });
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  };
+  await stage("library", 0, 500);
+  await stage("optimizer", 1, 0);
+  await stage("specs", 3, 12000);
+  await stage("assistant", 2, 2000, ask);
   console.log(lang, "body:", (await evaluate(`document.body.innerText.length`)));
   await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: script.identifier });
 }
