@@ -1,0 +1,44 @@
+# Publie une release GitHub signée (installateur NSIS + latest.json pour la mise à jour automatique)
+# à chaque tag vX.Y.Z. Créer le tag avec : npm run release -- X.Y.Z
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: Horizon X v__VERSION__
+          releaseBody: Voir les nouveautés ci-dessous. L'application se met à jour automatiquement (bouton en haut à gauche).
+          releaseDraft: false
+          prerelease: false
+          # latest.json : lu par le système de mise à jour de l'app.
+          includeUpdaterJson: true

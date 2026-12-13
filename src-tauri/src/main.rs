@@ -1,0 +1,115 @@
+// Pas de console en release.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod ai;
+mod commands;
+mod error;
+mod hardware;
+mod library_log;
+mod minecraft;
+mod monitor;
+mod net;
+mod scanner;
+mod settings;
+mod sys;
+mod tweaks;
+
+use commands::{ai as c_ai, library, minecraft as mc, optimizer, system};
+use tauri::{
+    AppHandle, Manager, WindowEvent,
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+};
+
+fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .manage(monitor::SharedMonitor::default())
+        .setup(|app| {
+            let show = MenuItem::with_id(app, "show", "Ouvrir Horizon X", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show, &quit])?;
+            let mut tray = TrayIconBuilder::with_id("main")
+                .tooltip("Horizon X")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => show_main(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                        show_main(tray.app_handle());
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            tray.build(app)?;
+
+            // Lancé avec Windows : démarre caché dans la zone de notification.
+            if std::env::args().any(|a| a == "--minimized") {
+                if let Some(w) = app.get_webview_window("main") {
+                    w.hide()?;
+                }
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if settings::load().minimize_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            library::scan_games,
+            library::launch_game,
+            library::open_url,
+            mc::mc_launchers,
+            mc::mc_instances,
+            mc::mc_launch,
+            mc::mc_open_launcher,
+            mc::mc_open_folder,
+            mc::mc_versions,
+            mc::mc_create,
+            mc::mc_analyze,
+            mc::mc_apply,
+            optimizer::list_tweaks,
+            optimizer::set_tweak,
+            optimizer::list_actions,
+            optimizer::run_action,
+            optimizer::dns_providers,
+            optimizer::dns_status,
+            optimizer::dns_set,
+            optimizer::dns_latencies,
+            optimizer::run_boost,
+            system::system_specs,
+            system::monitor_live,
+            system::kill_process,
+            system::is_elevated,
+            system::relaunch_as_admin,
+            system::get_settings,
+            system::save_settings,
+            system::secret_status,
+            system::set_secret,
+            c_ai::ai_providers,
+            c_ai::ai_models,
+            c_ai::ai_skills,
+            c_ai::ai_ask,
+            c_ai::ai_write_file,
+        ])
+        .run(tauri::generate_context!())
+        .expect("échec du démarrage de Horizon X");
+}

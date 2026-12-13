@@ -1,0 +1,150 @@
+//! Fournisseurs en ligne de commande, déjà connectés dans le terminal de l'utilisateur
+//! (aucune clé API côté Horizon X).
+
+use crate::{error::AppError, sys};
+use std::{
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    process::Stdio,
+    thread,
+    time::{Duration, Instant},
+};
+
+const TIMEOUT: Duration = Duration::from_secs(240);
+/// Limite prudente pour un prompt passé en argument (ligne de commande Windows : 32 767 caractères).
+const MAX_ARG_PROMPT: usize = 24_000;
+
+/// Chemin complet de la CLI : `where` renvoie aussi les scripts npm sans extension,
+/// inutilisables par CreateProcess, d'où le filtre .exe/.cmd.
+pub fn locate(bin: &str) -> Option<String> {
+    let out = sys::run("where", &[bin]).ok()?;
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::trim)
+        .find(|l| l.ends_with(".exe") || l.ends_with(".cmd"))
+        .map(str::to_owned)
+}
+
+/// Lance une CLI et renvoie sa sortie standard. Le prompt passe par stdin quand c'est possible :
+/// jamais dans une ligne de commande interprétée par cmd.exe.
+pub fn ask(provider: &str, bin: &str, model: Option<&str>, prompt: &str, images: &[PathBuf], work_dir: &Path) -> Result<String, AppError> {
+    let path = locate(bin).ok_or_else(|| AppError::NotFound(format!("CLI « {bin} » introuvable dans le PATH")))?;
+    let mut cmd = sys::command(&path);
+    let mut stdin: Option<String> = Some(prompt.to_owned());
+    let image_list = images.iter().map(|p| p.display().to_string()).collect::<Vec<_>>();
+
+    match provider {
+        "claude" => {
+            // Sans les réglages utilisateur (plugins, hooks, MCP) : réponse en ~1 s au lieu d'une minute.
+            cmd.args(["-p", "--output-format", "text", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"]);
+            if images.is_empty() {
+                cmd.args(["--tools", ""]);
+            } else {
+                // Lecture seule, limitée au dossier des pièces jointes.
+                cmd.args(["--tools", "Read", "--allowedTools", "Read", "--add-dir"]).arg(work_dir);
+            }
+            if let Some(m) = model {
+                cmd.args(["--model", m]);
+            }
+        }
+        "gemini" => {
+            // -p est ajouté après stdin ; les @chemins y joignent les images.
+            let refs: String = image_list.iter().map(|p| format!(" @{p}")).collect();
+            cmd.args(["-p", &format!("Réponds au dernier message de l'utilisateur.{refs}")]);
+            if let Some(m) = model {
+                cmd.args(["-m", m]);
+            }
+        }
+        "codex" => {
+            cmd.args(["exec", "--skip-git-repo-check", "--sandbox", "read-only"]);
+            for img in &image_list {
+                cmd.args(["-i", img]);
+            }
+            if let Some(m) = model {
+                cmd.args(["-m", m]);
+            }
+            cmd.arg("-");
+        }
+        "opencode" => {
+            // Prompt long : passé en fichier joint plutôt qu'en argument.
+            let file = work_dir.join("prompt.md");
+            std::fs::write(&file, prompt)?;
+            cmd.args(["run", "-f"]).arg(&file);
+            for img in &image_list {
+                cmd.args(["-f", img]);
+            }
+            if let Some(m) = model {
+                cmd.args(["-m", m]);
+            }
+            cmd.arg("Réponds au dernier message de l'utilisateur dans le fichier prompt.md joint.");
+            stdin = None;
+        }
+        "aider" => {
+            let file = work_dir.join("prompt.md");
+            std::fs::write(&file, prompt)?;
+            cmd.args(["--message-file"]).arg(&file).args(["--no-git", "--no-auto-commits", "--yes-always", "--no-pretty", "--no-stream", "--chat-mode", "ask"]);
+            if let Some(m) = model {
+                cmd.args(["--model", m]);
+            }
+            stdin = None;
+        }
+        _ => {
+            // Antigravity (agy) : pas de mode stdin documenté.
+            let short: String = prompt.chars().rev().take(MAX_ARG_PROMPT).collect::<Vec<_>>().into_iter().rev().collect();
+            cmd.args(["-p", &short]);
+            stdin = None;
+        }
+    }
+    run(cmd, stdin, provider)
+}
+
+fn run(mut cmd: std::process::Command, input: Option<String>, label: &str) -> Result<String, AppError> {
+    cmd.current_dir(std::env::temp_dir())
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn()?;
+    if let (Some(text), Some(mut pipe)) = (input, child.stdin.take()) {
+        thread::spawn(move || {
+            let _ = pipe.write_all(text.as_bytes());
+        });
+    }
+    // Lecteurs séparés : un tube plein bloquerait la CLI avant sa fin.
+    let reader = |mut pipe: Box<dyn Read + Send>| {
+        thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = pipe.read_to_end(&mut buf);
+            String::from_utf8_lossy(&buf).into_owned()
+        })
+    };
+    let stdout = reader(Box::new(child.stdout.take().expect("stdout piped")));
+    let stderr = reader(Box::new(child.stderr.take().expect("stderr piped")));
+
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if start.elapsed() > TIMEOUT {
+            let _ = child.kill();
+            return Err(AppError::Io(format!("{label} n'a pas répondu en {} s", TIMEOUT.as_secs())));
+        }
+        thread::sleep(Duration::from_millis(150));
+    };
+    let out = stdout.join().unwrap_or_default();
+    let err = stderr.join().unwrap_or_default();
+    if !status.success() || out.trim().is_empty() {
+        let detail = if err.trim().is_empty() { &out } else { &err };
+        let tail: String = detail.trim().chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect();
+        let lower = tail.to_lowercase();
+        let hint = if tail.contains("401") || lower.contains("login") || lower.contains("auth") {
+            format!("non connecté : lance `{label}` dans un terminal pour te connecter.\n")
+        } else if lower.contains("model") {
+            "modèle refusé : choisis un autre modèle ou vérifie la config de la CLI.\n".to_owned()
+        } else {
+            String::new()
+        };
+        return Err(AppError::Io(format!("{label} : {hint}{tail}")));
+    }
+    Ok(out.trim().to_owned())
+}

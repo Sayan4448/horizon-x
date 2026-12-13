@@ -1,0 +1,67 @@
+import { useEffect, useState } from "react";
+import { Sidebar, type Page } from "./components/Sidebar";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { TitleBar } from "./components/TitleBar";
+import { api, errorText } from "./lib/api";
+import { Library } from "./pages/Library";
+import { Optimizer } from "./pages/Optimizer";
+import { Assistant } from "./pages/Assistant";
+import { Specs } from "./pages/Specs";
+import { Settings } from "./pages/Settings";
+import { Wizard } from "./pages/Wizard";
+
+const WIZARD_KEY = "wizardDone";
+
+export default function App() {
+  const [wizardDone, setWizardDone] = useState(() => localStorage.getItem(WIZARD_KEY) === "1");
+  const [page, setPage] = useState<Page>("library");
+  const [elevated, setElevated] = useState<boolean | null>(null);
+  const [elevateError, setElevateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.isElevated().then(setElevated).catch(() => setElevated(false));
+  }, []);
+
+  const elevate = () => api.relaunchAsAdmin().catch((e) => setElevateError(errorText(e)));
+
+  const finishWizard = () => {
+    localStorage.setItem(WIZARD_KEY, "1");
+    setWizardDone(true);
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      <TitleBar />
+      {!wizardDone ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <Wizard onDone={finishWizard} elevated={elevated} onElevate={elevate} />
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <Sidebar page={page} onNavigate={setPage} elevated={elevated} onElevate={elevate} />
+          <main className="min-w-0 flex-1 overflow-y-auto p-8">
+            {elevateError && (
+              <p className="glass mb-4 rounded-xl px-4 py-3 text-sm text-red-300" role="alert">
+                {elevateError}
+              </p>
+            )}
+            <ErrorBoundary key={page}>
+              {page === "library" && <Library />}
+              {page === "optimizer" && <Optimizer elevated={elevated} onElevate={elevate} />}
+              {page === "assistant" && <Assistant />}
+              {page === "specs" && <Specs />}
+              {page === "settings" && (
+                <Settings
+                  onRestartWizard={() => {
+                    localStorage.removeItem(WIZARD_KEY);
+                    setWizardDone(false);
+                  }}
+                />
+              )}
+            </ErrorBoundary>
+          </main>
+        </div>
+      )}
+    </div>
+  );
+}
