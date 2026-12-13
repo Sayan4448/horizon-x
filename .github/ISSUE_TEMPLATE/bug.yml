@@ -1,0 +1,67 @@
+name: "🐞 Bug"
+description: "Signaler un problème / Report a problem"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de prendre le temps de signaler ce bug ! Vérifiez d'abord qu'il n'existe pas déjà une issue similaire.
+        Thanks for reporting this bug! Please check first that a similar issue does not already exist.
+  - type: input
+    id: version
+    attributes:
+      label: "Version de Horizon X / Horizon X version"
+      description: "Paramètres › À propos / Settings › About"
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Partie concernée / Affected area"
+      options:
+        - "Bibliothèque / Library"
+        - "Optimiseur PC / PC Optimizer"
+        - "Specs et monitoring / Specs and monitoring"
+        - "Assistant IA / AI Assistant"
+        - "Paramètres / Settings"
+        - "Installation ou mise à jour / Install or update"
+        - "Autre / Other"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: "Que s'est-il passé ? / What happened?"
+      description: "Décrivez le problème et ce que vous attendiez. / Describe the problem and what you expected."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Étapes pour reproduire / Steps to reproduce"
+      placeholder: |
+        1. Ouvrir… / Open…
+        2. Cliquer sur… / Click…
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: "Version de Windows / Windows version"
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: "Captures, logs / Screenshots, logs"
+      description: "Retirez toute donnée personnelle (nom d'utilisateur, clés API…). / Remove any personal data (user name, API keys…)."
+  - type: checkboxes
+    id: admin
+    attributes:
+      label: "Contexte / Context"
+      options:
+        - label: "L'app tournait en mode administrateur / The app was running as administrator"

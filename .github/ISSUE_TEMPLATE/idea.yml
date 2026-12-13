@@ -1,0 +1,40 @@
+name: "💡 Idée / Feature request"
+description: "Proposer une amélioration / Suggest an improvement"
+title: "[Idée] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Une idée pour Horizon X ? Décrivez le besoin avant la solution.
+        Got an idea for Horizon X? Describe the need before the solution.
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Partie concernée / Area"
+      options:
+        - "Bibliothèque / Library"
+        - "Optimiseur PC / PC Optimizer"
+        - "Specs et monitoring / Specs and monitoring"
+        - "Assistant IA / AI Assistant"
+        - "Interface / Interface"
+        - "Autre / Other"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Quel besoin ou problème ? / What need or problem?"
+      placeholder: "Quand je…, j'aimerais… / When I…, I would like…"
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: "Solution imaginée / Proposed solution"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternatives envisagées / Alternatives considered"

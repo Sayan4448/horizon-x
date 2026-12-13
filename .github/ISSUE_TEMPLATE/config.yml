@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "📦 Télécharger la dernière version / Download the latest release"
+    url: https://github.com/Sayan4448/horizon-x/releases/latest
+    about: "Le bug est peut-être déjà corrigé. / The bug may already be fixed."
