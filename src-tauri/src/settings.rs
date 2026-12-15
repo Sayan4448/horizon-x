@@ -26,6 +26,9 @@ pub struct Settings {
     /// Copie `.horizon-bak` avant toute modification d'un fichier de jeu.
     pub backup_game_files: bool,
     /// Installe sans clic les mises à jour trouvées au démarrage (releases GitHub stables et signées).
+    /// Désactivé par défaut : la mise à jour est proposée en haut et l'utilisateur choisit.
+    /// Clé JSON renommée pour que l'ancien `autoInstallUpdates: true` des versions 1.0.x ne s'applique plus.
+    #[serde(rename = "autoUpdateSilent")]
     pub auto_install_updates: bool,
     /// Dossiers personnalisés : id de launcher (`prism`, `curseforge`…, `steam`) -> chemin.
     pub custom_paths: BTreeMap<String, String>,
@@ -44,7 +47,7 @@ impl Default for Settings {
             boost_close_processes: Vec::new(),
             restore_point_before_changes: true,
             backup_game_files: true,
-            auto_install_updates: true,
+            auto_install_updates: false,
             custom_paths: BTreeMap::new(),
             ollama_url: "http://localhost:11434".into(),
             lmstudio_url: "http://localhost:1234".into(),
@@ -125,7 +128,7 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"boostOnLaunch":true,"inconnu":1}"#).unwrap();
         assert!(s.boost_on_launch);
         assert!(s.restore_point_before_changes);
-        assert!(s.auto_install_updates);
+        assert!(!s.auto_install_updates);
         assert_eq!(s.ollama_url, "http://localhost:11434");
     }
 

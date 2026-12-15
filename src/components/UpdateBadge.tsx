@@ -29,7 +29,7 @@ export function UpdateBadge() {
           if (!update) return;
           setState((s) => (s.kind === "idle" ? { kind: "available", update } : s));
           // Installation sans clic seulement au démarrage : jamais au milieu d'une utilisation.
-          const auto = atStartup && (await api.getSettings().then((x) => x.autoInstallUpdates).catch(() => false));
+          const auto = atStartup && (await api.getSettings().then((x) => x.autoUpdateSilent).catch(() => false));
           if (auto) installRef.current?.(update);
         })
         // Hors ligne ou dépôt sans release : pas de pastille, on réessaiera plus tard.

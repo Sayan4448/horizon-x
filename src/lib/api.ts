@@ -112,7 +112,7 @@ export interface Settings {
   restorePointBeforeChanges: boolean;
   backupGameFiles: boolean;
   /** Installe sans clic les mises à jour trouvées au démarrage. */
-  autoInstallUpdates: boolean;
+  autoUpdateSilent: boolean;
   /** id (`steam`) -> dossier personnalisé */
   customPaths: Record<string, string>;
   ollamaUrl: string;

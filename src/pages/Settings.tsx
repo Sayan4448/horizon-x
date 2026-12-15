@@ -191,7 +191,7 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
                 />
               </Card>
               <Row title={t("settings.autoUpdate")} desc={t("settings.autoUpdateDesc")}>
-                <Switch checked={settings.autoInstallUpdates} onChange={(v) => update({ autoInstallUpdates: v })} label={t("settings.autoUpdate")} />
+                <Switch checked={settings.autoUpdateSilent} onChange={(v) => update({ autoUpdateSilent: v })} label={t("settings.autoUpdate")} />
               </Row>
               <Row title={t("settings.wizard")} desc={t("settings.wizardDesc")}>
                 <button type="button" className={buttonClass} onClick={onRestartWizard}>
