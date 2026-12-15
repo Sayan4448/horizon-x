@@ -8,7 +8,7 @@ import { useI18n } from "../../lib/i18n";
 import { reducedMotion } from "../../lib/motion";
 import { play } from "../../lib/sfx";
 
-const AUTO_MS = 7000;
+const AUTO_MS = 5000; // doit rester égal à --animate-hero-progress (index.css)
 const MAX_DOTS = 15; // au-delà, un compteur remplace les pastilles
 
 /** Ordre de la vitrine : dernier joué d'abord, jamais lancés à la fin. */
@@ -25,17 +25,23 @@ export function HeroSkeleton() {
  * au focus ou au bouton ; coupé en animations réduites), flèches, pastilles et ←/→.
  * Quand le jeu change, l'ancien calque rétrécit et s'estompe sous le nouveau, qui s'agrandit depuis un flou.
  */
-export function Hero({ games, game, onSelect }: { games: Game[]; game: Game; onSelect: (g: Game) => void }) {
+export function Hero({ games, game, onSelect, onOpen }: { games: Game[]; game: Game; onSelect: (g: Game) => void; onOpen: (g: Game) => void }) {
   const { t } = useI18n();
   const [layers, setLayers] = useState([{ game, key: 0 }]);
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   const [stopped, setStopped] = useState(false);
+  const [hidden, setHidden] = useState(document.hidden);
+  useEffect(() => {
+    const on = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
 
   const index = Math.max(0, games.findIndex((g) => g.id === game.id));
   const go = (step: number) => onSelect(games[(index + step + games.length) % games.length]);
   const canAuto = games.length > 1 && !reducedMotion();
-  const rotating = canAuto && !stopped && !hover && !focus;
+  const rotating = canAuto && !stopped && !hover && !focus && !hidden;
 
   useEffect(() => {
     setLayers((ls) => {
@@ -83,11 +89,22 @@ export function Hero({ games, game, onSelect }: { games: Game[]; game: Game; onS
           game={l.game}
           label={t("library.slide", { n: games.findIndex((g) => g.id === l.game.id) + 1, total: games.length })}
           state={layers.length === 1 ? "still" : i === layers.length - 1 ? "in" : "out"}
+          onOpen={onOpen}
           onGone={() => setLayers((ls) => ls.filter((x) => x.key !== l.key))}
         />
       ))}
 
       <Stats games={games} />
+
+      {canAuto && (
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-white/5">
+          <div
+            key={game.id}
+            className="h-full origin-left animate-hero-progress bg-gradient-to-r from-accent to-accent-2"
+            style={{ animationPlayState: rotating ? "running" : "paused" }}
+          />
+        </div>
+      )}
 
       {games.length > 1 && (
         <div className="glass absolute right-5 bottom-5 flex items-center gap-1 rounded-full p-1">
@@ -161,7 +178,7 @@ function Stats({ games }: { games: Game[] }) {
   );
 }
 
-function HeroLayer({ game, label, state, onGone }: { game: Game; label: string; state: "still" | "in" | "out"; onGone: () => void }) {
+function HeroLayer({ game, label, state, onGone, onOpen }: { game: Game; label: string; state: "still" | "in" | "out"; onGone: () => void; onOpen: (g: Game) => void }) {
   const { t } = useI18n();
   const { playtime: formatPlaytime, ago } = useFormat();
   const { busy, steps, error, launch } = useLaunch(() => api.launchGame(game.id, game.launchUri));
@@ -209,7 +226,9 @@ function HeroLayer({ game, label, state, onGone }: { game: Game; label: string; 
       >
         <span className="dot text-[11px] text-accent-2">{t("library.featured")} · {source}</span>
         <h2 className="dot max-w-2xl text-4xl leading-tight text-white [text-shadow:0_2px_24px_rgb(0_0_0/0.9)] line-clamp-2">
-          {game.name}
+          <button type="button" onClick={() => onOpen(game)} aria-label={t("detail.open", { name: game.name })} className="cursor-pointer text-left uppercase hover:text-accent-2">
+            {game.name}
+          </button>
         </h2>
         {meta.length > 0 && <p className="text-sm text-zinc-300">{meta.join(" · ")}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-3">

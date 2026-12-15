@@ -3,6 +3,7 @@ import { api, type Game } from "../lib/api";
 import { PageHeader, buttonClass } from "../components/PageHeader";
 import { Hero, HeroSkeleton, byLastPlayed } from "./library/Hero";
 import { GameGrid } from "./library/GameGrid";
+import { GameDetail } from "./library/GameDetail";
 import { ErrorBanner, Tabs } from "./library/shared";
 import { useFormat } from "../components/format";
 import { useI18n } from "../lib/i18n";
@@ -11,13 +12,25 @@ import { play } from "../lib/sfx";
 
 type Tab = "all" | "steam" | "epic";
 
+// Dernier scan gardé : la bibliothèque s'affiche aussitôt au démarrage, puis se rafraîchit en arrière-plan.
+const CACHE_KEY = "hx.games";
+function cached(): Game[] | null {
+  try {
+    const g = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
+    return Array.isArray(g) ? g : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Library() {
-  const [games, setGames] = useState<Game[] | null>(null);
+  const [games, setGames] = useState<Game[] | null>(cached);
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("all");
   const [featuredId, setFeaturedId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const { t } = useI18n();
   const { err } = useFormat();
 
@@ -29,6 +42,11 @@ export function Library() {
       .then(
         (g) => {
           setGames(g);
+          try {
+            localStorage.setItem(CACHE_KEY, JSON.stringify(g));
+          } catch {
+            /* quota : le cache est facultatif */
+          }
           if (manual) play("notify");
         },
         (e) => {
@@ -59,6 +77,8 @@ export function Library() {
     play("switch");
   };
 
+  const detail = games?.find((g) => g.id === detailId) ?? null;
+
   const tabs: { id: Tab; label: string; n: number }[] = [
     { id: "all", label: t("library.tabAll"), n: games?.length ?? 0 },
     { id: "steam", label: "Steam", n: games?.filter((g) => g.store === "steam").length ?? 0 },
@@ -70,7 +90,7 @@ export function Library() {
 
   return (
     <div className="animate-rise">
-      {games === null ? <HeroSkeleton /> : featured && <Hero games={showcase} game={featured} onSelect={(g) => setFeaturedId(g.id)} />}
+      {games === null ? <HeroSkeleton /> : featured && <Hero games={showcase} game={featured} onSelect={(g) => setFeaturedId(g.id)} onOpen={(g) => setDetailId(g.id)} />}
 
       <PageHeader title={t("library.title")} counter={games ? `${shown} / ${shownTotal}` : t("library.scanning")}>
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -107,7 +127,8 @@ export function Library() {
       {visibleGames?.length === 0 && (
         <p className="text-sm text-zinc-500">{games?.length === 0 ? t("library.noGames") : t("library.noMatch")}</p>
       )}
-      <GameGrid games={visibleGames} onFeature={feature} />
+      <GameGrid games={visibleGames} onFeature={feature} onOpen={(g) => setDetailId(g.id)} />
+      {detail && <GameDetail game={detail} onClose={() => setDetailId(null)} />}
     </div>
   );
 }

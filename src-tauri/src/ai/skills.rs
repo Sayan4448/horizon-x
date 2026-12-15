@@ -8,6 +8,7 @@ const SOURCES: &[(&str, &str)] = &[
     ("pc-cleaner", include_str!("../../skills/skill-pc-cleaner.md")),
     ("hardware-advisor", include_str!("../../skills/skill-hardware-advisor.md")),
     ("crash-debugger", include_str!("../../skills/skill-crash-debugger.md")),
+    ("modpack-builder", include_str!("../../skills/skill-modpack-builder.md")),
 ];
 
 /// Consigne commune à toutes les conversations.
@@ -60,7 +61,7 @@ mod tests {
     #[test]
     fn every_skill_has_header_and_prompt() {
         let skills = all();
-        assert_eq!(skills.len(), 4);
+        assert_eq!(skills.len(), 5);
         for s in skills {
             assert!(!s.name.is_empty() && !s.description.is_empty() && s.prompt.len() > 100, "{}", s.id);
             assert!(!s.prompt.starts_with("---"));

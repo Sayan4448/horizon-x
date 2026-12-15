@@ -7,6 +7,7 @@ mod error;
 mod gametune;
 mod hardware;
 mod library_log;
+mod modpack;
 mod monitor;
 mod net;
 mod scanner;
@@ -78,6 +79,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             library::scan_games,
             library::launch_game,
+            library::open_game_folder,
+            library::game_size,
             library::open_url,
             optimizer::list_tweaks,
             optimizer::set_tweak,
@@ -119,6 +122,10 @@ fn main() {
             c_ai::tune_apply,
             c_ai::tune_can_undo,
             c_ai::tune_undo,
+            c_ai::modpack_parse,
+            c_ai::modpack_resolve,
+            c_ai::modpack_check,
+            c_ai::modpack_install,
             c_updates::updates_list,
             c_updates::updates_upgrade,
             c_updates::updates_open_store,

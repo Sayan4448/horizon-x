@@ -19,6 +19,8 @@ winreg = "0.56"
 base64 = "0.22"
 keyring = { version = "3", features = ["windows-native"] }
 ureq = { version = "3", features = ["json"] }
+# Empreintes sha512 des mods Modrinth (déjà présent via le plugin updater).
+sha2 = "0.11"
 windows = { version = "0.61", features = ["Win32_System_Performance", "Win32_Foundation"] }
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"

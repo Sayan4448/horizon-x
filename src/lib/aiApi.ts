@@ -105,3 +105,67 @@ export function errorHint(message: string): MessageKey | null {
   if (/clé API .* manquante/i.test(message)) return "assistant.err.noKey";
   return null;
 }
+
+// ── Modpacks Minecraft (src-tauri/src/modpack.rs) ──
+
+export interface ProposedMod {
+  slug: string;
+  why: string;
+}
+
+export interface Proposal {
+  name: string;
+  mods: ProposedMod[];
+}
+
+export interface PlannedMod {
+  slug: string;
+  projectId: string;
+  title: string;
+  version: string;
+  filename: string;
+  url: string;
+  sha512: string;
+  size: number;
+  reason: "ai" | "dependency" | "performance";
+  requiredBy: string | null;
+  gameVersions: string[];
+  loaders: string[];
+  incompatible: string[];
+}
+
+export interface ModpackPlan {
+  mcVersion: string;
+  loader: string;
+  mods: PlannedMod[];
+  missing: { slug: string; reason: string; optional: boolean }[];
+  totalSize: number;
+}
+
+export interface ModpackProgress {
+  index: number;
+  total: number;
+  name: string;
+}
+
+export interface InstallReport {
+  written: string[];
+  /** Déjà présents : laissés intacts. */
+  skipped: string[];
+  failed: string[];
+  modsDir: string;
+}
+
+export const modpackApi = {
+  parse: (text: string) => invoke<Proposal>("modpack_parse", { text }),
+  resolve: (mcVersion: string, loader: string, mods: ProposedMod[]) => invoke<ModpackPlan>("modpack_resolve", { mcVersion, loader, mods }),
+  /** Problèmes de compatibilité ; liste vide = test réussi. */
+  check: (plan: ModpackPlan) => invoke<string[]>("modpack_check", { plan }),
+  install: (plan: ModpackPlan, folder: string, onProgress: (p: ModpackProgress) => void) => {
+    const channel = new Channel<ModpackProgress>();
+    channel.onmessage = onProgress;
+    return invoke<InstallReport>("modpack_install", { plan, folder, onProgress: channel });
+  },
+  /** Dialogue natif ; null si annulé. */
+  pickFolder: () => invoke<string | null>("saves_pick_folder"),
+};

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Sidebar, type Page } from "./components/Sidebar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { TitleBar } from "./components/TitleBar";
@@ -7,14 +7,17 @@ import { api } from "./lib/api";
 import { errorText } from "./components/format";
 import { useI18n } from "./lib/i18n";
 import { Library } from "./pages/Library";
-import { Optimizer } from "./pages/Optimizer";
-import { Assistant } from "./pages/Assistant";
-import { Specs } from "./pages/Specs";
-import { Updates } from "./pages/Updates";
-import { Settings } from "./pages/Settings";
-import { Wizard } from "./pages/Wizard";
 import { installSfx } from "./lib/sfx";
+import { installGlassGlow } from "./components/glassGlow";
 import { withViewTransition } from "./lib/motion";
+
+// Pages lourdes chargées à la demande : démarrage plus léger, la bibliothèque reste immédiate.
+const Optimizer = lazy(() => import("./pages/Optimizer").then((m) => ({ default: m.Optimizer })));
+const Assistant = lazy(() => import("./pages/Assistant").then((m) => ({ default: m.Assistant })));
+const Specs = lazy(() => import("./pages/Specs").then((m) => ({ default: m.Specs })));
+const Updates = lazy(() => import("./pages/Updates").then((m) => ({ default: m.Updates })));
+const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
+const Wizard = lazy(() => import("./pages/Wizard").then((m) => ({ default: m.Wizard })));
 
 const WIZARD_KEY = "wizardDone";
 
@@ -27,6 +30,7 @@ export default function App() {
   const { lang } = useI18n();
 
   useEffect(installSfx, []);
+  useEffect(installGlassGlow, []);
 
   useEffect(() => {
     api.isElevated().then(setElevated).catch(() => setElevated(false));
@@ -45,7 +49,9 @@ export default function App() {
       <TitleBar />
       {!wizardDone ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <Wizard onDone={finishWizard} elevated={elevated} onElevate={elevate} />
+          <Suspense fallback={null}>
+            <Wizard onDone={finishWizard} elevated={elevated} onElevate={elevate} />
+          </Suspense>
         </div>
       ) : (
         <div className="flex min-h-0 flex-1">
@@ -57,6 +63,7 @@ export default function App() {
               </p>
             )}
             <ErrorBoundary key={page}>
+              <Suspense fallback={null}>
               {page === "library" && <Library />}
               {page === "optimizer" && <Optimizer elevated={elevated} onElevate={elevate} />}
               {page === "assistant" && <Assistant />}
@@ -70,6 +77,7 @@ export default function App() {
                   }}
                 />
               )}
+              </Suspense>
             </ErrorBoundary>
           </main>
         </div>

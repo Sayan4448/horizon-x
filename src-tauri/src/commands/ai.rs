@@ -2,7 +2,7 @@ use super::blocking;
 use crate::{
     ai::{self, context, setup, skills},
     error::AppError,
-    gametune,
+    gametune, modpack,
 };
 
 #[tauri::command]
@@ -95,5 +95,34 @@ pub async fn ai_pull(model: String, on_progress: tauri::ipc::Channel<setup::Pull
     blocking(move || setup::pull(&model, |p| {
         let _ = on_progress.send(p);
     }))
+    .await?
+}
+
+#[tauri::command]
+pub fn modpack_parse(text: String) -> Result<modpack::Proposal, AppError> {
+    modpack::parse(&text)
+}
+
+#[tauri::command]
+pub async fn modpack_resolve(mc_version: String, loader: String, mods: Vec<modpack::ProposedMod>) -> Result<modpack::Plan, AppError> {
+    blocking(move || modpack::resolve(&mc_version, &loader, &mods)).await?
+}
+
+#[tauri::command]
+pub fn modpack_check(plan: modpack::Plan) -> Vec<String> {
+    modpack::check(&plan)
+}
+
+#[tauri::command]
+pub async fn modpack_install(
+    plan: modpack::Plan,
+    folder: std::path::PathBuf,
+    on_progress: tauri::ipc::Channel<modpack::Progress>,
+) -> Result<modpack::InstallReport, AppError> {
+    blocking(move || {
+        modpack::install(&plan, &folder, |p| {
+            let _ = on_progress.send(p);
+        })
+    })
     .await?
 }

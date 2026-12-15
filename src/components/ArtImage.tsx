@@ -19,6 +19,8 @@ export function ArtImage({ candidates, className, fallback = null }: Props) {
       src={artSrc(candidates[index])}
       alt=""
       draggable={false}
+      loading="lazy"
+      decoding="async"
       onLoad={() => setLoaded(true)}
       onError={() => setIndex((i) => i + 1)}
       className={`${className ?? ""} transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`}

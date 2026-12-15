@@ -2,6 +2,21 @@
 
 Toutes les évolutions notables de Horizon X. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.5] — 2026-12-15
+
+### Ajouté
+
+- **Effet verre liquide** sur toute l'interface, avec un reflet qui suit la souris.
+- **Carrousel** de la Bibliothèque qui change de jeu toutes les 5 secondes (pause au survol).
+- **Fiche de jeu** : un clic sur un poster affiche toutes ses infos (temps de jeu, dernier lancement, taille, dossier) avec Jouer, Optimiser et Ouvrir le dossier.
+- **Assistant : modes Classique, Jeu et Minecraft**, avec des exemples cliquables de ce que l'IA sait faire.
+- **Créateur de modpacks Minecraft** : décrivez le pack, l'IA choisit les mods, Horizon X les vérifie sur Modrinth (compatibilité, dépendances, mods de performance) puis les installe dans le dossier choisi, fichiers vérifiés par empreinte.
+
+### Modifié
+
+- **Mises à jour au choix** : la nouvelle version est proposée en haut et vous décidez de l'installer. L'installation silencieuse reste disponible dans Paramètres.
+- **Lancement plus rapide** : le jeu démarre tout de suite, la bibliothèque s'affiche instantanément au démarrage, les pages se chargent à la demande.
+
 ## [1.0.4] — 2026-12-15
 
 ### Sécurité

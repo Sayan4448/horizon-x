@@ -9,19 +9,19 @@ import { reducedMotion, useFlip } from "../../lib/motion";
 /** Délai de survol avant de mettre un poster à la une (évite de tout faire défiler en traversant la grille). */
 const FEATURE_DWELL = 280;
 
-export function GameGrid({ games, onFeature }: { games: Game[] | null; onFeature: (g: Game) => void }) {
+export function GameGrid({ games, onFeature, onOpen }: { games: Game[] | null; onFeature: (g: Game) => void; onOpen: (g: Game) => void }) {
   // Filtre ou recherche : les posters restants glissent vers leur nouvelle place.
   const ref = useFlip<HTMLDivElement>(games);
   return (
     <div ref={ref} className="relative grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-5">
       {games === null &&
         Array.from({ length: 8 }, (_, i) => <div key={i} className="glass aspect-[2/3] animate-pulse rounded-2xl" aria-hidden />)}
-      {games?.map((g, i) => <GameCard key={g.id} game={g} delay={Math.min(i, 12) * 35} onFeature={onFeature} />)}
+      {games?.map((g, i) => <GameCard key={g.id} game={g} delay={Math.min(i, 12) * 35} onFeature={onFeature} onOpen={onOpen} />)}
     </div>
   );
 }
 
-function GameCard({ game, delay, onFeature }: { game: Game; delay: number; onFeature: (g: Game) => void }) {
+function GameCard({ game, delay, onFeature, onOpen }: { game: Game; delay: number; onFeature: (g: Game) => void; onOpen: (g: Game) => void }) {
   const { t } = useI18n();
   const { busy, steps, error, launch } = useLaunch(() => api.launchGame(game.id, game.launchUri));
   const dwell = useRef<number | undefined>(undefined);
@@ -50,17 +50,17 @@ function GameCard({ game, delay, onFeature }: { game: Game; delay: number; onFea
 
   return (
     <div data-flip={game.id} className="group animate-rise" style={{ animationDelay: `${delay}ms` }}>
+      <div className="relative">
       <button
         type="button"
-        onClick={launch}
+        onClick={() => onOpen(game)}
         onPointerEnter={enter}
         onPointerMove={tilt}
         onPointerLeave={leave}
         onFocus={() => onFeature(game)}
-        disabled={busy}
-        data-sfx="launch"
-        aria-label={t("library.playGame", { name: game.name })}
-        className="glass shine tilt relative block aspect-[2/3] w-full cursor-pointer overflow-hidden rounded-2xl group-hover:border-accent/50 group-hover:shadow-[0_20px_50px_-15px_var(--color-accent)] group-hover:[--lift:-6px] focus-visible:[--lift:-6px] disabled:cursor-wait"
+        data-sfx="switch"
+        aria-label={t("detail.open", { name: game.name })}
+        className="glass shine tilt relative block aspect-[2/3] w-full cursor-pointer overflow-hidden rounded-2xl group-hover:border-accent/50 group-hover:shadow-[0_20px_50px_-15px_var(--color-accent)] group-hover:[--lift:-6px] focus-visible:[--lift:-6px]"
       >
         <ArtImage
           candidates={game.art.cover}
@@ -74,12 +74,20 @@ function GameCard({ game, delay, onFeature }: { game: Game; delay: number; onFea
             </div>
           }
         />
-        <span className="absolute inset-x-0 bottom-0 flex translate-y-2 items-center justify-center bg-gradient-to-t from-black/90 to-transparent pt-10 pb-4 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
-          <span className="dot rounded-full border border-accent/60 bg-accent/80 px-4 py-1.5 text-xs text-white shadow-[0_0_24px_-4px_var(--color-accent)]">
-            {busy ? t("library.launching") : t("library.play")}
-          </span>
+      </button>
+      <button
+        type="button"
+        onClick={launch}
+        disabled={busy}
+        data-sfx="launch"
+        aria-label={t("library.playGame", { name: game.name })}
+        className="absolute inset-x-0 bottom-0 z-10 flex translate-y-2 cursor-pointer items-center justify-center rounded-b-2xl bg-gradient-to-t from-black/90 to-transparent pt-10 pb-4 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100 disabled:cursor-wait disabled:opacity-100"
+      >
+        <span className="dot rounded-full border border-accent/60 bg-accent/80 px-4 py-1.5 text-xs text-white shadow-[0_0_24px_-4px_var(--color-accent)]">
+          {busy ? t("library.launching") : t("library.play")}
         </span>
       </button>
+      </div>
       <div className="mt-2.5 flex items-center justify-between gap-2 px-0.5">
         <span className="truncate text-sm text-zinc-200" title={game.name}>
           {game.name}

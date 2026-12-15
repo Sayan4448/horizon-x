@@ -171,6 +171,10 @@ export const api = {
   scanGames: () => invoke<Game[]>("scan_games"),
   /** Renvoie les étapes du mode Boost appliquées avant le lancement. */
   launchGame: (gameId: string, launchUri: string) => invoke<string[]>("launch_game", { gameId, launchUri }),
+  /** Ouvre le dossier d'installation d'un jeu scanné. */
+  openGameFolder: (gameId: string) => invoke<void>("open_game_folder", { gameId }),
+  /** Taille du dossier du jeu en octets (null si trop long à mesurer). */
+  gameSize: (gameId: string) => invoke<number | null>("game_size", { gameId }),
   /** Liens autorisés : amazon.fr, modrinth.com, curseforge.com, nextdns.io. */
   openUrl: (url: string) => invoke<void>("open_url", { url }),
 

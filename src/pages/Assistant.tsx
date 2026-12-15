@@ -17,6 +17,8 @@ import { errorHint, tuneApi } from "../lib/aiApi";
 import { Composer, type Target } from "./assistant/Composer";
 import { ActionButton, AmazonSearch, FileProposal, TweakToggle } from "./assistant/Widgets";
 import { TunePanel } from "./assistant/TunePanel";
+import { GameBar, MODE_KEY, MODE_SKILL, ModeTabs, Showcase, initialMode, type Mode } from "./assistant/Modes";
+import { ModpackCard, ModpackConfig, loadMcConfig, saveMcConfig, validVersion, type McConfig } from "./assistant/ModpackPanel";
 import { dataUrl, isImage, readAttachments } from "./assistant/files";
 import { useFormat } from "../components/format";
 import { useI18n, type MessageKey } from "../lib/i18n";
@@ -25,7 +27,7 @@ const PROVIDER_KEY = "aiProvider";
 
 /** Réponse de l'IA : on garde le jeu ciblé pour appliquer son bloc horizon-tune. */
 type Msg = ChatMessage & { gameId?: string };
-const SUGGESTIONS: MessageKey[] = ["assistant.suggestion1", "assistant.suggestion2", "assistant.suggestion3"];
+const MODPACK_BLOCK = /```horizon-modpack[ \t]*\r?\n([\s\S]*?)```/;
 
 /** Ce qu'un skill attend pour bien travailler, et la consigne par défaut si la saisie est vide. */
 const SKILL_GUIDE: Record<string, { needs?: "game" | "file"; hint?: MessageKey; prompt: MessageKey }> = {
@@ -33,6 +35,7 @@ const SKILL_GUIDE: Record<string, { needs?: "game" | "file"; hint?: MessageKey; 
   "crash-debugger": { needs: "file", hint: "assistant.skill.crashDebugger.hint", prompt: "assistant.skill.crashDebugger.prompt" },
   "pc-cleaner": { prompt: "assistant.skill.pcCleaner.prompt" },
   "hardware-advisor": { prompt: "assistant.skill.hardwareAdvisor.prompt" },
+  "modpack-builder": { prompt: "mc.defaultPrompt" },
 };
 
 export function Assistant() {
@@ -51,7 +54,9 @@ export function Assistant() {
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [refs, setRefs] = useState<Target[]>([]);
-  const [skill, setSkill] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [mc, setMc] = useState<McConfig>(loadMcConfig);
+  const [skill, setSkill] = useState<string | null>(() => MODE_SKILL[initialMode()]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -136,13 +141,27 @@ export function Assistant() {
     });
   };
 
-  const ask = (history: Msg[]) => {
+  const chooseMode = (m: Mode) => {
+    setMode(m);
+    localStorage.setItem(MODE_KEY, m);
+    setSkill(MODE_SKILL[m]);
+  };
+
+  const changeMc = (c: McConfig) => {
+    setMc(c);
+    saveMcConfig(c);
+  };
+
+  const gameTarget = refs.find((r) => r.kind === "game") ?? null;
+  const pickGame = (target: Target | null) => setRefs((r) => [...r.filter((x) => x.kind !== "game"), ...(target ? [target] : [])]);
+
+  const ask = (history: Msg[], activeSkill = skill) => {
     const id = ++conversation.current;
     const gameId = refs.find((r) => r.kind === "game")?.key.replace(/^game:/, "");
     setError(null);
     setPending(true);
     tuneApi
-      .ask({ provider, messages: history, skill, refs: refs.map((r) => r.key), research: research && provider === "claude" })
+      .ask({ provider, messages: history, skill: activeSkill, refs: refs.map((r) => r.key), research: research && provider === "claude" })
       .then((answer) => id === conversation.current && setMessages((m) => [...m, { role: "assistant", text: answer, gameId }]))
       .catch((e) => id === conversation.current && setError(err(e)))
       .finally(() => id === conversation.current && setPending(false));
@@ -150,15 +169,16 @@ export function Assistant() {
 
   const guide = skill ? SKILL_GUIDE[skill] : undefined;
   const guidePrompt = guide && t(guide.prompt);
-  const send = (preset?: string) => {
-    const text = (preset ?? input).trim() || guidePrompt || (attachments.length ? t("assistant.analyzeFiles") : "");
-    if (!text || pending || !current?.available) return;
+  const send = (preset?: string, activeSkill = skill) => {
+    const base = (preset ?? input).trim() || guidePrompt || (attachments.length ? t("assistant.analyzeFiles") : "");
+    if (!base || pending || !current?.available) return;
+    const text = mode === "minecraft" ? `${base}\n\n${t("mc.target", { version: mc.version, loader: mc.loader })}` : base;
     const next: Msg[] = [...messages, { role: "user", text, ...(attachments.length ? { attachments } : {}) }];
     setMessages(next);
     setInput("");
     setAttachments([]);
     setNotice(null);
-    ask(next);
+    ask(next, activeSkill);
   };
 
   const reset = () => {
@@ -167,7 +187,7 @@ export function Assistant() {
     setInput("");
     setAttachments([]);
     setRefs([]);
-    setSkill(null);
+    setSkill(MODE_SKILL[mode]);
     setPending(false);
     setError(null);
     setNotice(null);
@@ -211,6 +231,8 @@ export function Assistant() {
         </div>
       </PageHeader>
 
+      <ModeTabs mode={mode} onChange={chooseMode} />
+
       <div
         className={`glass relative flex min-h-0 flex-1 flex-col rounded-3xl transition-shadow ${dragging ? "ring-2 ring-accent-2/70" : ""}`}
         onDragEnter={(e) => {
@@ -244,37 +266,29 @@ export function Assistant() {
 
         <div className="flex-1 overflow-y-auto p-6">
           {messages.length === 0 && !pending && (
-            <div className="grid h-full place-items-center">
-              <div className="max-w-md text-center">
-                <div className="dot text-3xl text-white">{t("assistant.hello")}</div>
-                <p className="mt-3 text-sm text-zinc-400">
-                  {t("assistant.intro", { ai: current?.label ?? t("assistant.chosenAi") })}
-                </p>
-                <div className="mt-6 flex flex-col gap-2">
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      disabled={!current?.available}
-                      onClick={() => send(t(s))}
-                      className="cursor-pointer rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:border-accent/40 hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      {t(s)}
+            <>
+              <Showcase
+                mode={mode}
+                disabled={!current?.available}
+                game={gameTarget}
+                onOptimize={() => send()}
+                onPick={(text, opts) => {
+                  if (opts.skill) setSkill(opts.skill);
+                  if (opts.fill || (mode === "game" && !gameTarget)) setInput(text);
+                  else send(text, opts.skill ?? skill);
+                }}
+              />
+              {providers && !current?.available && (
+                <p className="mt-4 text-center text-xs text-amber-300/90">
+                  {t("assistant.noAiHint")}{" "}
+                  {current && (
+                    <button type="button" onClick={() => setSetupFor(current.id)} className="cursor-pointer underline underline-offset-2">
+                      {t("assistant.setup.configure", { name: current.label })}
                     </button>
-                  ))}
-                </div>
-                {providers && !current?.available && (
-                  <p className="mt-4 text-xs text-amber-300/90">
-                    {t("assistant.noAiHint")}{" "}
-                    {current && (
-                      <button type="button" onClick={() => setSetupFor(current.id)} className="cursor-pointer underline underline-offset-2">
-                        {t("assistant.setup.configure", { name: current.label })}
-                      </button>
-                    )}
-                  </p>
-                )}
-              </div>
-            </div>
+                  )}
+                </p>
+              )}
+            </>
           )}
 
           <div className="flex flex-col gap-4">
@@ -299,11 +313,12 @@ export function Assistant() {
               ) : (
                 <div key={i} className="max-w-[85%] animate-rise rounded-2xl rounded-bl-md border border-white/10 bg-white/[0.04] px-5 py-3">
                   <Markdown
-                    text={m.text}
+                    text={m.text.replace(MODPACK_BLOCK, "").trim()}
                     renderToken={renderToken}
                     renderFile={(path, content) => <FileProposal path={path} content={content} />}
                     renderTune={(json) => <TunePanel gameId={m.gameId ?? null} text={json} />}
                   />
+                  {m.text.match(MODPACK_BLOCK) && <ModpackCard json={m.text.match(MODPACK_BLOCK)![1]} config={mc} onFolder={(folder) => changeMc({ ...mc, folder })} />}
                 </div>
               ),
             )}
@@ -356,6 +371,8 @@ export function Assistant() {
             <span className="text-zinc-500">· {provider === "claude" ? t("tune.researchHint") : t("tune.researchUnavailable")}</span>
           </label>
         )}
+        {mode === "game" && <GameBar targets={targets} value={gameTarget} onChange={pickGame} />}
+        {mode === "minecraft" && <ModpackConfig value={mc} onChange={changeMc} />}
         <Composer
           input={input}
           setInput={setInput}
@@ -379,7 +396,7 @@ export function Assistant() {
                   : t("assistant.writeTo", { name: current.label })
                 : t("assistant.noAi")
           }
-          canSend={!pending && !!current?.available && !!(input.trim() || attachments.length || guide)}
+          canSend={!pending && !!current?.available && (mode !== "minecraft" || validVersion(mc.version)) && !!(input.trim() || attachments.length || guide)}
           onSend={() => send()}
         />
       </div>
