@@ -1,6 +1,6 @@
 [package]
 name = "horizon-x"
-version = "1.0.4"
+version = "1.0.5"
 description = "Horizon X : launcher de jeux, instances Minecraft et optimiseur Windows"
 edition = "2024"
 rust-version = "1.85"
