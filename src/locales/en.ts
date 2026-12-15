@@ -379,6 +379,7 @@ export const en: Partial<Record<keyof typeof fr, string>> = {
   "sidebar.optimizer": "PC Optimizer",
   "sidebar.assistant": "AI Assistant",
   "sidebar.specs": "Hardware specs",
+  "sidebar.updates": "Updates",
   "sidebar.settings": "Settings",
   "sidebar.adminMode": "Admin mode",
   "sidebar.standardMode": "Standard mode",

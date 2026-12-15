@@ -9,6 +9,7 @@ import { Library } from "./pages/Library";
 import { Optimizer } from "./pages/Optimizer";
 import { Assistant } from "./pages/Assistant";
 import { Specs } from "./pages/Specs";
+import { Updates } from "./pages/Updates";
 import { Settings } from "./pages/Settings";
 import { Wizard } from "./pages/Wizard";
 import { installSfx } from "./lib/sfx";
@@ -57,6 +58,7 @@ export default function App() {
               {page === "optimizer" && <Optimizer elevated={elevated} onElevate={elevate} />}
               {page === "assistant" && <Assistant />}
               {page === "specs" && <Specs />}
+              {page === "updates" && <Updates />}
               {page === "settings" && (
                 <Settings
                   onRestartWizard={() => {

@@ -378,6 +378,7 @@ export const fr = {
   "sidebar.optimizer": "Optimiseur PC",
   "sidebar.assistant": "Assistant IA",
   "sidebar.specs": "Specs matérielles",
+  "sidebar.updates": "Mises à jour",
   "sidebar.settings": "Paramètres",
   "sidebar.adminMode": "Mode admin",
   "sidebar.standardMode": "Mode standard",

@@ -3,13 +3,14 @@ import { Logo } from "./Logo";
 import { useI18n } from "../lib/i18n";
 import { useIndicator } from "../lib/motion";
 
-export type Page = "library" | "optimizer" | "assistant" | "specs" | "settings";
+export type Page = "library" | "optimizer" | "assistant" | "specs" | "updates" | "settings";
 
 const ITEMS: { id: Page; icon: string }[] = [
   { id: "library", icon: "M4 5h16v14H4zM4 9h16M9 5v14" },
   { id: "optimizer", icon: "M13 3 5 14h6l-1 7 8-11h-6z" },
   { id: "assistant", icon: "M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" },
   { id: "specs", icon: "M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4" },
+  { id: "updates", icon: "M12 4v10M8 10l4 4 4-4M5 18h14" },
   { id: "settings", icon: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4" },
 ];
 
