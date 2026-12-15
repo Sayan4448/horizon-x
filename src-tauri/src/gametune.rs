@@ -103,6 +103,30 @@ fn steam_app(game_id: &str) -> Option<&str> {
     game_id.strip_prefix("steam:").filter(|a| !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// Valeur de réglage : chiffres, lettres et ponctuation inoffensive seulement
+/// (pas de `;`, `//`, `\\`, `$`, `%`, guillemets, qui pourraient enchaîner des commandes dans un .cfg).
+fn safe_value(s: &str) -> bool {
+    s.chars().all(|c| c.is_ascii_alphanumeric() || " .,_:+-".contains(c)) && !s.contains("//")
+}
+
+/// Commandes `+` autorisées dans les options de lancement : réglages de rendu, jamais de
+/// connexion, d'exécution de script ou de réglage serveur.
+const PLUS_ALLOWED: &[&str] = &["+fps_max", "+cl_forcepreload", "+mat_queue_mode", "+cl_showfps", "+r_dynamic"];
+/// Options `-` refusées : changent de jeu/mod, désactivent l'anti-triche ou ouvrent un débogage.
+const DASH_DENIED: &[&str] = &["-insecure", "-game", "-hijack", "-allowdebug", "-condebug", "-netconport", "-tools", "-dev", "-console"];
+
+fn launch_token_ok(t: &str) -> bool {
+    let lower = t.to_ascii_lowercase();
+    if lower.starts_with('+') {
+        PLUS_ALLOWED.contains(&lower.as_str())
+    } else if lower.starts_with('-') {
+        !DASH_DENIED.contains(&lower.split('=').next().unwrap_or_default())
+    } else {
+        // argument d'une option (ex. `-threads 8`, `+fps_max 0`) : court et alphanumérique
+        t.len() <= 16 && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')
+    }
+}
+
 fn bad_text(s: &str, extra: &[char]) -> bool {
     s.chars().any(|c| c.is_control() || extra.contains(&c))
 }
@@ -121,10 +145,10 @@ fn validate(change: &Change, steam: bool, allowed: &dyn Fn(&Path) -> bool) -> Re
                 return Err(format!("fichier non montré à l'IA : {path}"));
             }
             let key = key.trim();
-            if key.is_empty() || key.len() > MAX_KEY || bad_text(key, &['"', '=', '[', ']']) {
+            if key.is_empty() || key.len() > MAX_KEY || !key.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c)) {
                 return Err(format!("clé invalide : {key}"));
             }
-            if value.len() > MAX_VALUE || bad_text(value, &['"']) {
+            if value.len() > MAX_VALUE || !safe_value(value.trim()) {
                 return Err(format!("valeur invalide pour {key}"));
             }
             let section = section.as_deref().map(str::trim).filter(|s| !s.is_empty());
@@ -138,9 +162,12 @@ fn validate(change: &Change, steam: bool, allowed: &dyn Fn(&Path) -> bool) -> Re
                 return Err("options de lancement : jeux Steam uniquement".into());
             }
             let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
-            // Pas de `%command%`, `;`, `&`, `|`, guillemets ni chemins : Steam passe ces options au jeu.
-            let safe = value.chars().all(|c| c.is_ascii_alphanumeric() || " -+_.=:,".contains(c));
-            if value.is_empty() || value.len() > MAX_LAUNCH_OPTION || !safe || !value.starts_with(['-', '+']) {
+            // Pas de `%command%`, `;`, `&`, `|`, guillemets, chemins ni `:` (adresse IP/port) :
+            // Steam passe ces options au jeu, et `+connect`/`+exec` seraient persistants.
+            let safe = value.chars().all(|c| c.is_ascii_alphanumeric() || " -+_.=,".contains(c));
+            if value.is_empty() || value.len() > MAX_LAUNCH_OPTION || !safe || !value.starts_with(['-', '+'])
+                || !value.split(' ').all(launch_token_ok)
+            {
                 return Err(format!("option de lancement refusée : {value}"));
             }
             Ok(Change::LaunchOption { value })
@@ -765,6 +792,20 @@ mod tests {
         let (k, _) = vdf_child(text, &toks, range.0, range.1, "LaunchOptions")?;
         let Tok::Str(o, c) = toks[k + 1] else { return None };
         Some(text[o + 1..c].to_owned())
+    }
+
+    #[test]
+    fn rejects_dangerous_launch_options_and_values() {
+        let ok = |v: &str| validate(&Change::LaunchOption { value: v.into() }, true, &|_| true).is_ok();
+        assert!(ok("-novid -high +fps_max 0 -threads 8 -dx11"));
+        for bad in ["+connect 1.2.3.4", "+exec evil.cfg", "+rcon_password x", "+sv_cheats 1", "-insecure", "-game csgo", "-novid +connect 1.2.3.4:27015"] {
+            assert!(!ok(bad), "{bad}");
+        }
+        let file = |v: &str| validate(&Change::File { path: "a.cfg".into(), key: "fps_max".into(), value: v.into(), section: None }, true, &|_| true).is_ok();
+        assert!(file("240") && file("1920x1080") && file("0.5") && file("High"));
+        for bad in ["0; exec evil", "1 // x", "$HOME", "%APPDATA%", "a\\b"] {
+            assert!(!file(bad), "{bad}");
+        }
     }
 
     #[test]

@@ -2,6 +2,12 @@
 
 Toutes les évolutions notables de Horizon X. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.4] — 2026-12-15
+
+### Sécurité
+
+- Optimisation IA : les valeurs écrites dans les fichiers de config n'acceptent plus que des caractères inoffensifs (pas de `;`, `//`, `$`, `%`, `\`), et les options de lancement Steam refusent `+connect`, `+exec`, `+rcon`, `+sv_*`, `-insecure`, `-game` et les adresses IP.
+
 ## [1.0.3] — 2026-12-15
 
 ### Ajouté
