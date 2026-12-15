@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { api, type Game } from "../../lib/api";
 import { ArtImage } from "../../components/ArtImage";
 import { primaryButtonClass } from "../../components/PageHeader";
@@ -6,24 +6,36 @@ import { LaunchFeedback, useLaunch } from "./shared";
 import { useFormat } from "../../components/format";
 import { useI18n } from "../../lib/i18n";
 import { reducedMotion } from "../../lib/motion";
+import { play } from "../../lib/sfx";
 
-/** Le jeu lancé le plus récemment ; à défaut le premier jeu. */
-export function pickFeatured(games: Game[]): Game | null {
-  if (games.length === 0) return null;
-  return games.reduce((best, g) => ((g.lastPlayed ?? 0) > (best.lastPlayed ?? 0) ? g : best));
+const AUTO_MS = 7000;
+const MAX_DOTS = 15; // au-delà, un compteur remplace les pastilles
+
+/** Ordre de la vitrine : dernier joué d'abord, jamais lancés à la fin. */
+export function byLastPlayed(games: Game[]): Game[] {
+  return [...games].sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0));
 }
 
 export function HeroSkeleton() {
-  return <div className="glass mb-8 h-72 animate-pulse rounded-3xl" aria-hidden />;
+  return <div className="glass mb-8 h-80 animate-pulse rounded-3xl" aria-hidden />;
 }
 
 /**
- * Jeu à la une. Quand il change, l'ancien calque rétrécit et s'estompe sous le nouveau,
- * qui s'agrandit depuis un flou ; le titre glisse.
+ * Vitrine de tous les jeux : carrousel plein-largeur à défilement automatique (pause au survol,
+ * au focus ou au bouton ; coupé en animations réduites), flèches, pastilles et ←/→.
+ * Quand le jeu change, l'ancien calque rétrécit et s'estompe sous le nouveau, qui s'agrandit depuis un flou.
  */
-export function Hero({ game }: { game: Game }) {
+export function Hero({ games, game, onSelect }: { games: Game[]; game: Game; onSelect: (g: Game) => void }) {
   const { t } = useI18n();
   const [layers, setLayers] = useState([{ game, key: 0 }]);
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [stopped, setStopped] = useState(false);
+
+  const index = Math.max(0, games.findIndex((g) => g.id === game.id));
+  const go = (step: number) => onSelect(games[(index + step + games.length) % games.length]);
+  const canAuto = games.length > 1 && !reducedMotion();
+  const rotating = canAuto && !stopped && !hover && !focus;
 
   useEffect(() => {
     setLayers((ls) => {
@@ -34,21 +46,122 @@ export function Hero({ game }: { game: Game }) {
     });
   }, [game]);
 
+  // Chaque changement (auto, flèche, survol d'un poster) relance le compte à rebours.
+  useEffect(() => {
+    if (!rotating) return;
+    const id = window.setTimeout(() => go(1), AUTO_MS);
+    return () => clearTimeout(id);
+  }, [rotating, game.id, games]);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (games.length < 2 || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    go(e.key === "ArrowLeft" ? -1 : 1);
+    play("switch");
+  };
+
+  const arrow = "grid size-8 cursor-pointer place-items-center rounded-full text-zinc-300 hover:bg-white/10 hover:text-white";
+
   return (
-    <section aria-label={t("library.featured")} className="glass relative mb-8 h-72 overflow-hidden rounded-3xl">
+    <section
+      aria-roledescription="carousel"
+      aria-label={t("library.featured")}
+      onKeyDown={onKeyDown}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onFocus={() => setFocus(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocus(false)}
+      className="glass relative mb-8 h-80 overflow-hidden rounded-3xl"
+    >
+      {/* Annonce polie du jeu affiché ; muette pendant le défilement automatique. */}
+      <p className="sr-only" aria-live={rotating ? "off" : "polite"} aria-atomic>
+        {game.name}, {t("library.slide", { n: index + 1, total: games.length })}
+      </p>
       {layers.map((l, i) => (
         <HeroLayer
           key={l.key}
           game={l.game}
+          label={t("library.slide", { n: games.findIndex((g) => g.id === l.game.id) + 1, total: games.length })}
           state={layers.length === 1 ? "still" : i === layers.length - 1 ? "in" : "out"}
           onGone={() => setLayers((ls) => ls.filter((x) => x.key !== l.key))}
         />
       ))}
+
+      <Stats games={games} />
+
+      {games.length > 1 && (
+        <div className="glass absolute right-5 bottom-5 flex items-center gap-1 rounded-full p-1">
+          {canAuto && (
+            <button
+              type="button"
+              onClick={() => setStopped((s) => !s)}
+              aria-label={stopped ? t("library.resume") : t("library.pause")}
+              className={`${arrow} text-[11px]`}
+            >
+              {stopped ? "▶" : "❚❚"}
+            </button>
+          )}
+          <button type="button" onClick={() => go(-1)} aria-label={t("library.prev")} data-sfx="switch" className={arrow}>
+            ‹
+          </button>
+          {games.length <= MAX_DOTS ? (
+            <div className="flex items-center gap-1 px-1">
+              {games.map((g, i) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => onSelect(g)}
+                  aria-label={g.name}
+                  aria-current={i === index || undefined}
+                  data-sfx="switch"
+                  className="grid h-5 cursor-pointer place-items-center px-0.5"
+                >
+                  <span
+                    className={`block h-1.5 rounded-full transition-all duration-500 ${
+                      i === index ? "w-5 bg-gradient-to-r from-accent to-accent-2" : "w-1.5 bg-white/30 hover:bg-white/60"
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="dot px-2 text-[11px] text-zinc-300">
+              {index + 1} / {games.length}
+            </span>
+          )}
+          <button type="button" onClick={() => go(1)} aria-label={t("library.next")} data-sfx="switch" className={arrow}>
+            ›
+          </button>
+        </div>
+      )}
     </section>
   );
 }
 
-function HeroLayer({ game, state, onGone }: { game: Game; state: "still" | "in" | "out"; onGone: () => void }) {
+/** Temps de jeu total, nombre de jeux, jeu le plus joué. */
+function Stats({ games }: { games: Game[] }) {
+  const { t } = useI18n();
+  const { playtime } = useFormat();
+  const total = games.reduce((s, g) => s + (g.playtimeMinutes ?? 0), 0);
+  const top = games.reduce<Game | null>((b, g) => ((g.playtimeMinutes ?? 0) > (b?.playtimeMinutes ?? 0) ? g : b), null);
+  const items = [
+    [t("library.statTotal"), playtime(total) || "—"],
+    [t("library.statGames"), String(games.length)],
+    [t("library.statTop"), top?.name ?? "—"],
+  ];
+  return (
+    <dl aria-label={t("library.stats")} className="glass absolute top-5 right-5 flex max-w-[55%] divide-x divide-white/10 rounded-2xl py-2">
+      {items.map(([k, v]) => (
+        <div key={k} className="min-w-0 px-4">
+          <dt className="text-[10px] tracking-wide text-zinc-400 uppercase">{k}</dt>
+          <dd className="dot truncate text-sm text-white">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function HeroLayer({ game, label, state, onGone }: { game: Game; label: string; state: "still" | "in" | "out"; onGone: () => void }) {
   const { t } = useI18n();
   const { playtime: formatPlaytime, ago } = useFormat();
   const { busy, steps, error, launch } = useLaunch(() => api.launchGame(game.id, game.launchUri));
@@ -62,6 +175,9 @@ function HeroLayer({ game, state, onGone }: { game: Game; state: "still" | "in" 
 
   return (
     <div
+      role="group"
+      aria-roledescription="slide"
+      aria-label={`${game.name}, ${label}`}
       className={`absolute inset-0 ${state === "out" ? "pointer-events-none" : ""}`}
       inert={state === "out"}
       aria-hidden={state === "out" || undefined}

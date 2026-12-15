@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Game } from "../lib/api";
 import { PageHeader, buttonClass } from "../components/PageHeader";
-import { Hero, HeroSkeleton, pickFeatured } from "./library/Hero";
+import { Hero, HeroSkeleton, byLastPlayed } from "./library/Hero";
 import { GameGrid } from "./library/GameGrid";
 import { ErrorBanner, Tabs } from "./library/shared";
 import { useFormat } from "../components/format";
@@ -47,7 +47,8 @@ export function Library() {
     () => games && games.filter((g) => (tab === "all" || g.store === tab) && g.name.toLowerCase().includes(q)),
     [games, tab, q],
   );
-  const featured = games ? (games.find((g) => g.id === featuredId) ?? pickFeatured(games)) : null;
+  const showcase = useMemo(() => (games ? byLastPlayed(games) : []), [games]);
+  const featured = showcase.find((g) => g.id === featuredId) ?? showcase[0] ?? null;
   // Survol ou focus d'un poster : il passe à la une.
   const featuredRef = useRef(featured?.id);
   featuredRef.current = featured?.id;
@@ -69,7 +70,7 @@ export function Library() {
 
   return (
     <div className="animate-rise">
-      {games === null ? <HeroSkeleton /> : featured && <Hero game={featured} />}
+      {games === null ? <HeroSkeleton /> : featured && <Hero games={showcase} game={featured} onSelect={(g) => setFeaturedId(g.id)} />}
 
       <PageHeader title={t("library.title")} counter={games ? `${shown} / ${shownTotal}` : t("library.scanning")}>
         <div className="flex flex-wrap items-center justify-end gap-2">

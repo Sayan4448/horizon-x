@@ -1,17 +1,19 @@
 """Génère l'identité visuelle Horizon X.
 
+Dessine le logo de l'interface (src/components/Logo.tsx) dans les images de l'installateur.
+
 Sorties :
-  src-tauri/icons/logo-source.png   logo 1024x1024 (source de `npx tauri icon`)
   src-tauri/installer/header.bmp    bandeau NSIS 150x57
   src-tauri/installer/sidebar.bmp   panneau NSIS 164x314
 
+L'icône de l'app (icons/logo-source.png) vient de make_icon_from_app_logo.py.
+
 Usage (depuis la racine du projet, Pillow requis) :
   python src-tauri/installer/make_brand.py
-  npx tauri icon src-tauri/icons/logo-source.png
 """
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 TAURI = Path(__file__).resolve().parents[1]
 DOTO = TAURI.parent / "node_modules/@fontsource-variable/doto/files/doto-latin-wght-normal.woff2"
@@ -22,13 +24,7 @@ BG = (9, 9, 11)
 BG_TOP = (24, 20, 40)
 SS = 4  # suréchantillonnage pour l'anticrénelage
 
-# Géométrie de l'emblème sur une grille 1024.
-X_ARMS = (((292, 252), (732, 772)), ((732, 252), (292, 772)))
-X_WIDTH = 100
-HORIZON_Y = 690  # sous le point où les jambes du X se séparent (~y 590)
-HORIZON_X = (150, 874)
-HORIZON_H = 24
-GAP = 32  # coupure du X autour de l'horizon
+LOGO_BG = (15, 15, 20)  # #0f0f14, fond du carré de Logo.tsx
 
 
 def lerp(a, b, t):
@@ -54,88 +50,55 @@ def fade(mask, k):
     return mask.point(lambda v: round(v * k))
 
 
-def emblem_masks(S):
-    """Masques (X, horizon, soleil) à la taille S, dessinés en SS x pour l'anticrénelage."""
+def logo_masks(S):
+    """Masques (fond, tracés) du logo de l'interface (src/components/Logo.tsx, viewBox 48) à la taille S.
+
+    En SVG un trait est centré sur son tracé ; PIL dessine arcs et contours vers l'intérieur
+    de la boîte, d'où les boîtes élargies d'une demi-épaisseur.
+    """
     B = S * SS
-    s = B / 1024
-    x = Image.new("L", (B, B))
-    d = ImageDraw.Draw(x)
-    w = X_WIDTH * s
-    for a, b in X_ARMS:
-        a, b = (a[0] * s, a[1] * s), (b[0] * s, b[1] * s)
-        d.line([a, b], fill=255, width=round(w))
-        for p in (a, b):
-            d.ellipse([p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2], fill=255)
-    hy = HORIZON_Y * s
-    d.rectangle([0, hy - GAP * s, B, hy + GAP * s], fill=0)
-    # Sous l'horizon, le X devient un reflet atténué.
-    low = x.crop((0, round(hy), B, B))
-    x.paste(fade(low, 0.55), (0, round(hy)))
+    k = B / 48
 
-    h = Image.new("L", (B, B))
-    ImageDraw.Draw(h).rounded_rectangle(
-        [HORIZON_X[0] * s, hy - HORIZON_H / 2 * s, HORIZON_X[1] * s, hy + HORIZON_H / 2 * s],
-        radius=HORIZON_H / 2 * s, fill=255)
-    # Extrémités de l'horizon qui s'estompent.
-    taper = Image.new("L", (256, 1))
-    for i in range(256):
-        taper.putpixel((i, 0), round(255 * min(1, (1 - abs(i - 127.5) / 127.5) * 2.2 + 0.15)))
-    h = ImageChops.multiply(h, taper.resize((B, B)))
+    def p(v):
+        return v * k
 
-    sun = Image.new("L", (B, B))
-    r = 250 * s
-    ImageDraw.Draw(sun).ellipse([B / 2 - r, hy - r, B / 2 + r, hy + r], fill=255)
-    ImageDraw.Draw(sun).rectangle([0, hy, B, B], fill=0)
-    return scaled(x, (S, S)), scaled(h, (S, S)), scaled(sun, (S, S))
+    def cap(d, x, y, w, fill=255):
+        r = p(w) / 2
+        d.ellipse([p(x) - r, p(y) - r, p(x) + r, p(y) + r], fill=fill)
+
+    bg = Image.new("L", (B, B))
+    ImageDraw.Draw(bg).rounded_rectangle([p(1), p(1), p(47), p(47)], radius=p(14), fill=255)
+
+    st = Image.new("L", (B, B))
+    d = ImageDraw.Draw(st)
+    d.rounded_rectangle([p(1), p(1), p(47), p(47)], radius=p(14), outline=255, width=round(p(2)))  # rx 13, trait 2
+    # Horizon M8 30h32, opacité 0.6.
+    d.line([p(8), p(30), p(40), p(30)], fill=153, width=round(p(2)))
+    cap(d, 8, 30, 2, 153)
+    cap(d, 40, 30, 2, 153)
+    # Arc M10 30a14 14 0 0 1 28 0 : demi-cercle supérieur, centre (24, 30), rayon 14, trait 2.5.
+    d.arc([p(24 - 15.25), p(30 - 15.25), p(24 + 15.25), p(30 + 15.25)], 180, 360, fill=255, width=round(p(2.5)))
+    cap(d, 10, 30, 2.5)
+    cap(d, 38, 30, 2.5)
+    # X : M17 13l14 22 et M31 13 17 35, trait 3.2.
+    for a, b in (((17, 13), (31, 35)), ((31, 13), (17, 35))):
+        d.line([p(a[0]), p(a[1]), p(b[0]), p(b[1])], fill=255, width=round(p(3.2)))
+        cap(d, *a, 3.2)
+        cap(d, *b, 3.2)
+    return scaled(bg, (S, S)), scaled(st, (S, S))
 
 
-def emblem(S):
-    """Emblème horizon/X néon sur fond transparent."""
-    xm, hm, sun = emblem_masks(S)
+def logo(S):
+    """Logo de l'interface en RGBA, S x S."""
+    bg, st = logo_masks(S)
     out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     diag = gradient((S, S), VIOLET, CYAN, "diag").convert("RGBA")
-
-    sun_col = gradient((S, S), VIOLET, CYAN, "v").convert("RGBA")
-    sun_col.putalpha(fade(sun.filter(ImageFilter.GaussianBlur(S * 0.03)), 0.30))
-    out.alpha_composite(sun_col)
-
-    glow = diag.copy()
-    glow.putalpha(fade(ImageChops.lighter(xm, hm).filter(ImageFilter.GaussianBlur(S * 0.03)), 0.85))
-    out.alpha_composite(glow)
-
-    x_layer = diag.copy()
-    x_layer.putalpha(xm)
-    out.alpha_composite(x_layer)
-
-    h_layer = gradient((S, S), (190, 175, 255), (150, 245, 235), "h").convert("RGBA")
-    h_layer.putalpha(hm)
-    out.alpha_composite(h_layer)
-    return out
-
-
-def logo(S=1024):
-    """Icône d'app : emblème sur carré arrondi sombre avec liseré dégradé."""
-    B = S * SS
-    s = B / 1024
-    box = [44 * s, 44 * s, B - 44 * s, B - 44 * s]
-    sq = Image.new("L", (B, B))
-    ImageDraw.Draw(sq).rounded_rectangle(box, radius=232 * s, fill=255)
-    ring = Image.new("L", (B, B))
-    ImageDraw.Draw(ring).rounded_rectangle(box, radius=232 * s, outline=255, width=round(8 * s))
-    sq, ring = scaled(sq, (S, S)), scaled(ring, (S, S))
-
-    out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    bg = gradient((S, S), BG_TOP, BG, "v").convert("RGBA")
-    bg.putalpha(sq)
-    out.alpha_composite(bg)
-
-    border = gradient((S, S), VIOLET, CYAN, "diag").convert("RGBA")
-    border.putalpha(fade(ring, 0.7))
-    out.alpha_composite(border)
-
-    em = emblem(S)
-    em.putalpha(ImageChops.multiply(em.getchannel("A"), sq))  # rien ne déborde du carré
-    out.alpha_composite(em)
+    fill = Image.new("RGBA", (S, S), LOGO_BG + (255,))
+    fill.putalpha(bg)
+    out.alpha_composite(fill)
+    lines = diag.copy()
+    lines.putalpha(st)
+    out.alpha_composite(lines)
     return out
 
 
@@ -176,7 +139,7 @@ def horizon_line(img, y, x0, x1, thickness=1):
 def header():
     W, H = 150, 57
     img = gradient((W, H), BG_TOP, BG, "h").convert("RGBA")
-    ic = logo(256).resize((45, 45), Image.LANCZOS)
+    ic = logo(45)
     img.alpha_composite(ic, (6, (H - 45) // 2))
     word = fit_text("HORIZON X", W - 58 - 6, 18)
     paste_gradient_text(img, word, (58, (H - word.height) // 2 - 3))
@@ -187,7 +150,12 @@ def header():
 def sidebar():
     W, H = 164, 314
     img = gradient((W, H), BG_TOP, BG, "v").convert("RGBA")
-    em = emblem(512).resize((150, 150), Image.LANCZOS)
+    # Logo 116 px centré dans une marge de 17 px pour son halo.
+    em = Image.new("RGBA", (150, 150), (0, 0, 0, 0))
+    em.alpha_composite(logo(116), (17, 17))
+    halo = gradient((150, 150), VIOLET, CYAN, "diag").convert("RGBA")
+    halo.putalpha(fade(em.getchannel("A").filter(ImageFilter.GaussianBlur(9)), 0.45))
+    img.alpha_composite(halo, ((W - 150) // 2, 36))
     img.alpha_composite(em, ((W - 150) // 2, 36))
     word = fit_text("HORIZON X", W - 24, 26)
     paste_gradient_text(img, word, ((W - word.width) // 2, 200))
@@ -196,7 +164,6 @@ def sidebar():
 
 
 if __name__ == "__main__":
-    logo().save(TAURI / "icons/logo-source.png")
     header().convert("RGB").save(TAURI / "installer/header.bmp")
     sidebar().convert("RGB").save(TAURI / "installer/sidebar.bmp")
     print("ok")

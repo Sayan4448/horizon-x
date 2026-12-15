@@ -58,7 +58,8 @@ fn expand(value: &str) -> String {
 
 /// Lance une CLI et renvoie sa sortie standard. Le prompt passe par stdin quand c'est possible :
 /// jamais dans une ligne de commande interprétée par cmd.exe.
-pub fn ask(provider: &str, bin: &str, model: Option<&str>, prompt: &str, images: &[PathBuf], work_dir: &Path) -> Result<String, AppError> {
+/// `research` (Claude Code seulement) ajoute WebSearch : jamais WebFetch, Bash, Edit ni Write.
+pub fn ask(provider: &str, bin: &str, model: Option<&str>, prompt: &str, images: &[PathBuf], work_dir: &Path, research: bool) -> Result<String, AppError> {
     let path = locate(bin).ok_or_else(|| AppError::NotFound(format!("CLI « {bin} » introuvable dans le PATH")))?;
     let mut cmd = sys::command(&path);
     let mut stdin: Option<String> = Some(prompt.to_owned());
@@ -68,11 +69,14 @@ pub fn ask(provider: &str, bin: &str, model: Option<&str>, prompt: &str, images:
         "claude" => {
             // Sans les réglages utilisateur (plugins, hooks, MCP) : réponse en ~1 s au lieu d'une minute.
             cmd.args(["-p", "--output-format", "text", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"]);
-            if images.is_empty() {
-                cmd.args(["--tools", ""]);
-            } else {
-                // Lecture seule, limitée au dossier des pièces jointes.
-                cmd.args(["--tools", "Read", "--allowedTools", "Read", "--add-dir"]).arg(work_dir);
+            let tools = claude_tools(!images.is_empty(), research);
+            cmd.args(["--tools", &tools]);
+            if !tools.is_empty() {
+                cmd.args(["--allowedTools", &tools]);
+            }
+            if !images.is_empty() {
+                // Read limité au dossier des pièces jointes.
+                cmd.arg("--add-dir").arg(work_dir);
             }
             if let Some(m) = model {
                 cmd.args(["--model", m]);
@@ -128,10 +132,24 @@ pub fn ask(provider: &str, bin: &str, model: Option<&str>, prompt: &str, images:
         // Antigravity (agy) : aucun mode lecture seule documenté, donc non proposé.
         other => return Err(AppError::Invalid(format!("fournisseur CLI « {other} » non pris en charge"))),
     }
-    run(cmd, stdin, provider)
+    // Une recherche web enchaîne plusieurs requêtes : délai doublé.
+    run(cmd, stdin, provider, if research { TIMEOUT * 2 } else { TIMEOUT })
 }
 
-fn run(mut cmd: std::process::Command, input: Option<String>, label: &str) -> Result<String, AppError> {
+/// Outils autorisés pour Claude Code : uniquement de la lecture.
+fn claude_tools(images: bool, research: bool) -> String {
+    let mut tools = Vec::new();
+    if images {
+        tools.push("Read");
+    }
+    // Pas de WebFetch : une page piégée pourrait faire sortir le contexte local par une URL.
+    if research {
+        tools.push("WebSearch");
+    }
+    tools.join(",")
+}
+
+fn run(mut cmd: std::process::Command, input: Option<String>, label: &str, timeout: Duration) -> Result<String, AppError> {
     cmd.current_dir(std::env::temp_dir())
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
@@ -158,9 +176,9 @@ fn run(mut cmd: std::process::Command, input: Option<String>, label: &str) -> Re
         if let Some(status) = child.try_wait()? {
             break status;
         }
-        if start.elapsed() > TIMEOUT {
+        if start.elapsed() > timeout {
             let _ = child.kill();
-            return Err(AppError::Io(format!("{label} n'a pas répondu en {} s", TIMEOUT.as_secs())));
+            return Err(AppError::Io(format!("{label} n'a pas répondu en {} s", timeout.as_secs())));
         }
         thread::sleep(Duration::from_millis(150));
     };
@@ -184,7 +202,16 @@ fn run(mut cmd: std::process::Command, input: Option<String>, label: &str) -> Re
 
 #[cfg(test)]
 mod tests {
-    use super::expand;
+    use super::{claude_tools, expand};
+
+    #[test]
+    fn claude_gets_read_only_tools() {
+        assert_eq!(claude_tools(false, false), "");
+        assert_eq!(claude_tools(true, true), "Read,WebSearch");
+        for t in claude_tools(true, true).split(',') {
+            assert!(!["Bash", "Edit", "Write", "NotebookEdit", "WebFetch"].contains(&t));
+        }
+    }
 
     #[test]
     fn expands_known_variables_only() {

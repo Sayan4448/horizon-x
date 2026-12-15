@@ -8,13 +8,15 @@ interface Props {
   renderToken?: (kind: TokenKind, value: string) => ReactNode;
   /** Blocs ```file:CHEMIN … ``` : réécriture complète proposée par l'IA. */
   renderFile?: (path: string, content: string) => ReactNode;
+  /** Bloc ```horizon-tune``` : changements typés proposés par l'optimiseur de jeu. */
+  renderTune?: (json: string) => ReactNode;
 }
 
 const TOKEN = /^\[\[(tweak|action|amazon):(.+)\]\]$/;
 
 /** Markdown minimal (titres, listes, gras, italique, code, blocs ```) rendu en éléments React :
  *  jamais de HTML brut. */
-export function Markdown({ text, renderToken, renderFile }: Props) {
+export function Markdown({ text, renderToken, renderFile, renderTune }: Props) {
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: ReactNode[] } | null = null;
   const flush = () => {
@@ -36,7 +38,9 @@ export function Markdown({ text, renderToken, renderFile }: Props) {
       while (++i < lines.length && !/^\s*```\s*$/.test(lines[i])) body.push(lines[i]);
       const info = fence[1].trim();
       const content = body.join("\n");
-      if (info.startsWith("file:") && renderFile) {
+      if (info === "horizon-tune" && renderTune) {
+        blocks.push(<div key={blocks.length} className="my-3">{renderTune(content)}</div>);
+      } else if (info.startsWith("file:") && renderFile) {
         blocks.push(<div key={blocks.length} className="my-3">{renderFile(info.slice(5).trim(), content)}</div>);
       } else {
         blocks.push(

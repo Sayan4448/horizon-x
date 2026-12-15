@@ -1,6 +1,7 @@
 // Installation et réglage des fournisseurs IA (commandes ai_* de src-tauri/src/commands/ai.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { MessageKey } from "./i18n";
+import type { AskRequest } from "./api";
 
 export interface InstallPlan {
   tool: "winget" | "npm" | "pip";
@@ -61,6 +62,38 @@ export const aiApi = {
     channel.onmessage = onProgress;
     return invoke<void>("ai_pull", { model, onProgress: channel });
   },
+};
+
+export type Impact = "fps" | "quality" | "latency";
+
+/** Changement typé d'un bloc ```horizon-tune```, validé côté Rust. */
+export type TuneChange =
+  | { kind: "file"; path: string; key: string; value: string; section?: string }
+  | { kind: "launch_option"; value: string }
+  | { kind: "tweak"; id: string };
+
+export type TuneProposal = TuneChange & { label: string; why: string; impact: Impact };
+
+export interface TunePlan {
+  changes: TuneProposal[];
+  /** Changements écartés par la validation, avec la raison. */
+  rejected: string[];
+}
+
+export interface TuneOutcome {
+  ok: boolean;
+  message: string;
+}
+
+export const tuneApi = {
+  /** Question à l'IA ; `research` n'a d'effet qu'avec Claude Code (outils web en lecture seule). */
+  ask: (request: AskRequest & { research: boolean }) => invoke<string>("ai_ask", { request }),
+  /** Lit et valide le bloc horizon-tune (ou la réponse entière) pour ce jeu. */
+  parse: (gameId: string, text: string) => invoke<TunePlan>("tune_parse", { gameId, text }),
+  /** Un résultat par changement, dans l'ordre envoyé. */
+  apply: (gameId: string, changes: TuneChange[]) => invoke<TuneOutcome[]>("tune_apply", { gameId, changes }),
+  canUndo: () => invoke<boolean>("tune_can_undo"),
+  undo: () => invoke<string[]>("tune_undo"),
 };
 
 /** Explication traduite d'une erreur de fournisseur : clé, quota, réseau, délai. */

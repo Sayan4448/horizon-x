@@ -4,6 +4,7 @@
 mod ai;
 mod commands;
 mod error;
+mod gametune;
 mod hardware;
 mod library_log;
 mod monitor;
@@ -12,8 +13,9 @@ mod scanner;
 mod settings;
 mod sys;
 mod tweaks;
+mod updates;
 
-use commands::{ai as c_ai, library, optimizer, system};
+use commands::{ai as c_ai, library, optimizer, system, updates as c_updates};
 use tauri::{
     AppHandle, Manager, WindowEvent,
     menu::{Menu, MenuItem},
@@ -32,6 +34,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(monitor::SharedMonitor::default())
         .setup(|app| {
             let show = MenuItem::with_id(app, "show", "Ouvrir Horizon X", true, None::<&str>)?;
@@ -112,6 +115,17 @@ fn main() {
             c_ai::ai_recommended_models,
             c_ai::ai_pull_suggestion,
             c_ai::ai_pull,
+            c_ai::tune_parse,
+            c_ai::tune_apply,
+            c_ai::tune_can_undo,
+            c_ai::tune_undo,
+            c_updates::updates_list,
+            c_updates::updates_upgrade,
+            c_updates::updates_open_store,
+            c_updates::saves_scan,
+            c_updates::saves_export,
+            c_updates::saves_pick_folder,
+            c_updates::saves_open_folder,
         ])
         .run(tauri::generate_context!())
         .expect("échec du démarrage de Horizon X");

@@ -8,3 +8,4 @@ src-tauri/gen/
 # Clés de signature des mises à jour : jamais dans le dépôt.
 *.key
 *.key.password
+graphify-out/

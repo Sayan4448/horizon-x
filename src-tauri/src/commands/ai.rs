@@ -2,6 +2,7 @@ use super::blocking;
 use crate::{
     ai::{self, context, setup, skills},
     error::AppError,
+    gametune,
 };
 
 #[tauri::command]
@@ -27,6 +28,26 @@ pub async fn ai_ask(request: ai::AskRequest) -> Result<String, AppError> {
 #[tauri::command]
 pub async fn ai_write_file(path: String, content: String) -> Result<String, AppError> {
     blocking(move || context::write_file(&path, &content)).await?
+}
+
+#[tauri::command]
+pub async fn tune_parse(game_id: String, text: String) -> Result<gametune::Plan, AppError> {
+    blocking(move || gametune::parse(&game_id, &text)).await?
+}
+
+#[tauri::command]
+pub async fn tune_apply(game_id: String, changes: Vec<gametune::Change>) -> Result<Vec<gametune::Outcome>, AppError> {
+    blocking(move || gametune::apply(&game_id, changes)).await?
+}
+
+#[tauri::command]
+pub fn tune_can_undo() -> bool {
+    gametune::can_undo()
+}
+
+#[tauri::command]
+pub async fn tune_undo() -> Result<Vec<String>, AppError> {
+    blocking(gametune::undo).await?
 }
 
 #[tauri::command]

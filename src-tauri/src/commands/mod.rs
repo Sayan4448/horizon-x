@@ -5,6 +5,7 @@ pub mod ai;
 pub mod library;
 pub mod optimizer;
 pub mod system;
+pub mod updates;
 
 use crate::error::AppError;
 

@@ -13,14 +13,18 @@ import { PageHeader, buttonClass } from "../components/PageHeader";
 import { Markdown, type TokenKind } from "../components/Markdown";
 import { ProviderPicker } from "./assistant/ProviderPicker";
 import { ProviderSetup } from "./assistant/ProviderSetup";
-import { errorHint } from "../lib/aiApi";
+import { errorHint, tuneApi } from "../lib/aiApi";
 import { Composer, type Target } from "./assistant/Composer";
 import { ActionButton, AmazonSearch, FileProposal, TweakToggle } from "./assistant/Widgets";
+import { TunePanel } from "./assistant/TunePanel";
 import { dataUrl, isImage, readAttachments } from "./assistant/files";
 import { useFormat } from "../components/format";
 import { useI18n, type MessageKey } from "../lib/i18n";
 
 const PROVIDER_KEY = "aiProvider";
+
+/** Réponse de l'IA : on garde le jeu ciblé pour appliquer son bloc horizon-tune. */
+type Msg = ChatMessage & { gameId?: string };
 const SUGGESTIONS: MessageKey[] = ["assistant.suggestion1", "assistant.suggestion2", "assistant.suggestion3"];
 
 /** Ce qu'un skill attend pour bien travailler, et la consigne par défaut si la saisie est vide. */
@@ -42,7 +46,8 @@ export function Assistant() {
   const [actions, setActions] = useState<ActionInfo[]>([]);
   const [targets, setTargets] = useState<Target[] | null>(null);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [research, setResearch] = useState(false);
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [refs, setRefs] = useState<Target[]>([]);
@@ -131,13 +136,14 @@ export function Assistant() {
     });
   };
 
-  const ask = (history: ChatMessage[]) => {
+  const ask = (history: Msg[]) => {
     const id = ++conversation.current;
+    const gameId = refs.find((r) => r.kind === "game")?.key.replace(/^game:/, "");
     setError(null);
     setPending(true);
-    api
-      .aiAsk({ provider, messages: history, skill, refs: refs.map((r) => r.key) })
-      .then((answer) => id === conversation.current && setMessages((m) => [...m, { role: "assistant", text: answer }]))
+    tuneApi
+      .ask({ provider, messages: history, skill, refs: refs.map((r) => r.key), research: research && provider === "claude" })
+      .then((answer) => id === conversation.current && setMessages((m) => [...m, { role: "assistant", text: answer, gameId }]))
       .catch((e) => id === conversation.current && setError(err(e)))
       .finally(() => id === conversation.current && setPending(false));
   };
@@ -147,7 +153,7 @@ export function Assistant() {
   const send = (preset?: string) => {
     const text = (preset ?? input).trim() || guidePrompt || (attachments.length ? t("assistant.analyzeFiles") : "");
     if (!text || pending || !current?.available) return;
-    const next: ChatMessage[] = [...messages, { role: "user", text, ...(attachments.length ? { attachments } : {}) }];
+    const next: Msg[] = [...messages, { role: "user", text, ...(attachments.length ? { attachments } : {}) }];
     setMessages(next);
     setInput("");
     setAttachments([]);
@@ -292,7 +298,12 @@ export function Assistant() {
                 </div>
               ) : (
                 <div key={i} className="max-w-[85%] animate-rise rounded-2xl rounded-bl-md border border-white/10 bg-white/[0.04] px-5 py-3">
-                  <Markdown text={m.text} renderToken={renderToken} renderFile={(path, content) => <FileProposal path={path} content={content} />} />
+                  <Markdown
+                    text={m.text}
+                    renderToken={renderToken}
+                    renderFile={(path, content) => <FileProposal path={path} content={content} />}
+                    renderTune={(json) => <TunePanel gameId={m.gameId ?? null} text={json} />}
+                  />
                 </div>
               ),
             )}
@@ -332,6 +343,19 @@ export function Assistant() {
         </div>
 
         {notice && <p className="px-4 pt-3 text-xs text-amber-300/90">{notice}</p>}
+        {skill === "game-optimizer" && (
+          <label className="flex cursor-pointer items-center gap-2 px-4 pt-3 text-xs text-zinc-300">
+            <input
+              type="checkbox"
+              className="accent-[var(--color-accent)]"
+              checked={research && provider === "claude"}
+              disabled={provider !== "claude"}
+              onChange={(e) => setResearch(e.target.checked)}
+            />
+            <span className="shrink-0 whitespace-nowrap">{t("tune.research")}</span>
+            <span className="text-zinc-500">· {provider === "claude" ? t("tune.researchHint") : t("tune.researchUnavailable")}</span>
+          </label>
+        )}
         <Composer
           input={input}
           setInput={setInput}

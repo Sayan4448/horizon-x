@@ -1,7 +1,8 @@
-import { useRef, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import { api, type Game } from "../../lib/api";
 import { ArtImage } from "../../components/ArtImage";
 import { LaunchFeedback, useLaunch } from "./shared";
+import { TuneModal } from "./TuneModal";
 import { useI18n } from "../../lib/i18n";
 import { reducedMotion, useFlip } from "../../lib/motion";
 
@@ -24,6 +25,7 @@ function GameCard({ game, delay, onFeature }: { game: Game; delay: number; onFea
   const { t } = useI18n();
   const { busy, steps, error, launch } = useLaunch(() => api.launchGame(game.id, game.launchUri));
   const dwell = useRef<number | undefined>(undefined);
+  const [tuning, setTuning] = useState(false);
 
   /** Inclinaison et reflet qui suivent le pointeur (variables CSS lues par l'utilitaire tilt). */
   const tilt = (e: PointerEvent<HTMLButtonElement>) => {
@@ -82,8 +84,19 @@ function GameCard({ game, delay, onFeature }: { game: Game; delay: number; onFea
         <span className="truncate text-sm text-zinc-200" title={game.name}>
           {game.name}
         </span>
-        <span className="dot shrink-0 text-[10px] text-zinc-500">{game.store}</span>
+        <span className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTuning(true)}
+            title={t("tune.optimizeGame", { name: game.name })}
+            className="dot cursor-pointer rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-zinc-400 transition-colors hover:border-accent/50 hover:text-white"
+          >
+            {t("tune.optimize")}
+          </button>
+          <span className="dot text-[10px] text-zinc-500">{game.store}</span>
+        </span>
       </div>
+      {tuning && <TuneModal game={game} onClose={() => setTuning(false)} />}
       <div className="mt-1">
         <LaunchFeedback steps={steps} error={error} />
       </div>

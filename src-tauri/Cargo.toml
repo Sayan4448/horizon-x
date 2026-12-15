@@ -22,6 +22,9 @@ ureq = { version = "3", features = ["json"] }
 windows = { version = "0.61", features = ["Win32_System_Performance", "Win32_Foundation"] }
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+tauri-plugin-dialog = "2"
+# Export des sauvegardes de jeux en .zip (déjà tiré par le plugin updater).
+zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [profile.release]
 lto = true

@@ -23,6 +23,11 @@ fn allow(path: &Path) {
     }
 }
 
+/// Le fichier a-t-il été montré à l'IA (donc modifiable sur sa proposition) ?
+pub fn is_allowed(path: &Path) -> bool {
+    ALLOWED.lock().map(|s| s.as_ref().is_some_and(|set| set.contains(path))).unwrap_or(false)
+}
+
 pub struct File {
     pub path: PathBuf,
     pub content: String,
@@ -166,8 +171,7 @@ fn game_files(game: &scanner::Game) -> Vec<PathBuf> {
 /// Écrit un fichier proposé par l'IA, seulement s'il lui a été montré, après sauvegarde.
 pub fn write_file(path: &str, content: &str) -> Result<String, AppError> {
     let path = PathBuf::from(path);
-    let allowed = ALLOWED.lock().map(|s| s.as_ref().is_some_and(|set| set.contains(&path))).unwrap_or(false);
-    if !allowed {
+    if !is_allowed(&path) {
         return Err(AppError::Invalid(format!("fichier non autorisé : {}", path.display())));
     }
     let mut message = "Fichier mis à jour".to_owned();

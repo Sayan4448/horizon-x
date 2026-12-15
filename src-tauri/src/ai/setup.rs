@@ -249,7 +249,7 @@ pub fn test(id: &str) -> Result<TestResult, AppError> {
         http::ChatMessage { role: "user", text: "ping".into(), images: Vec::new() },
     ];
     let start = Instant::now();
-    let reply = super::dispatch(provider, &chat, &[], &work_dir);
+    let reply = super::dispatch(provider, &chat, &[], &work_dir, false);
     let _ = std::fs::remove_dir_all(&work_dir);
     Ok(TestResult { reply: reply?.chars().take(200).collect(), ms: start.elapsed().as_millis() as u64 })
 }

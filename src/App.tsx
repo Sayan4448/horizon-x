@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Sidebar, type Page } from "./components/Sidebar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { TitleBar } from "./components/TitleBar";
+import { Splash } from "./components/Splash";
 import { api } from "./lib/api";
 import { errorText } from "./components/format";
 import { useI18n } from "./lib/i18n";
@@ -22,6 +23,7 @@ export default function App() {
   const [page, setPage] = useState<Page>("library");
   const [elevated, setElevated] = useState<boolean | null>(null);
   const [elevateError, setElevateError] = useState<string | null>(null);
+  const [splash, setSplash] = useState(true); // App n'est monté qu'une fois par lancement
   const { lang } = useI18n();
 
   useEffect(installSfx, []);
@@ -39,6 +41,7 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
+      {splash && <Splash onDone={() => setSplash(false)} />}
       <TitleBar />
       {!wizardDone ? (
         <div className="min-h-0 flex-1 overflow-y-auto">

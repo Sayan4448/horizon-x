@@ -2,6 +2,25 @@
 
 Toutes les évolutions notables de Horizon X. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.3] — 2026-12-15
+
+### Ajouté
+
+- **Page Mises à jour** : liste des logiciels que winget peut mettre à jour, avec « Tout mettre à jour » ou une sélection, et progression ligne par ligne.
+- **Export des sauvegardes de jeux** en `.zip` (Documents, Saved Games, AppData, Steam userdata), sans jamais modifier ni supprimer la sauvegarde d'origine.
+- **Optimisation d'un jeu par l'IA, appliquée en un clic** : réglages de fichiers de config, options de lancement Steam (Vulkan, etc.) et tweaks Windows, avec sélection, sauvegarde automatique et bouton Annuler. Disponible depuis la Bibliothèque (bouton Optimiser) et l'Assistant.
+- **Recherche approfondie** (Claude Code) : l'IA vérifie les réglages compétitifs reconnus du jeu sur le web.
+- **Vitrine de la Bibliothèque** : carrousel de tous vos jeux avec temps de jeu et dernier lancement.
+- **Animation de démarrage** avec le logo.
+
+### Modifié
+
+- Icône de l'application et images de l'installateur reprennent le logo de l'interface.
+
+### Sécurité
+
+- La recherche web n'a accès qu'aux résultats de recherche (pas de lecture de pages arbitraires), pour qu'une page piégée ne puisse pas faire sortir vos données.
+
 ## [1.0.2] — 2026-12-13
 
 ### Ajouté
