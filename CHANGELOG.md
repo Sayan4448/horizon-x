@@ -2,6 +2,11 @@
 
 Toutes les évolutions notables de Horizon X. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.7] — 2026-12-16
+
+### Sécurité
+- Liens de l'assistant : URL https strictement filtrée et confirmation de l'hôte avant ouverture.
+
 ## [1.0.6] — 2026-12-16
 
 ### Ajouté

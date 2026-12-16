@@ -103,10 +103,28 @@ pub async fn launch_game(game_id: String, launch_uri: String) -> Result<Vec<Stri
     .await?
 }
 
+/// https seul, caractères d'URL ASCII sans virgule ni guillemet (explorer.exe lit `,` comme séparateur d'options).
+fn safe_url(url: &str) -> bool {
+    url.len() <= 2048
+        && url.strip_prefix("https://").is_some_and(|rest| {
+            rest.split(['/', '?', '#']).next().is_some_and(|host| !host.is_empty() && host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:".contains(c)))
+        })
+        && url.chars().all(|c| c.is_ascii_alphanumeric() || "-._~:/?#[]@!$&'()*+;=%".contains(c))
+}
+
+#[cfg(test)]
+#[test]
+fn url_filter() {
+    assert!(safe_url("https://www.amazon.fr/s?k=ssd&x=1"));
+    for bad in ["http://a.com", "https://", "https://a.com/a,b", "https://a.com/\"x", "https://a.com/ a", "https://user@a.com", "file:///c:/x", "https://a.com/é"] {
+        assert!(!safe_url(bad), "{bad}");
+    }
+}
+
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), AppError> {
     // Liens web cliqués par l'utilisateur (sources de l'IA) : https seul, sans espace ni guillemet.
-    if !url.starts_with("https://") || url.contains(|c: char| c.is_whitespace() || c == '"') {
+    if !safe_url(&url) {
         return Err(AppError::Invalid(format!("lien non autorisé : {url}")));
     }
     sys::command("explorer.exe").arg(&url).spawn()?;

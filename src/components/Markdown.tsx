@@ -86,7 +86,7 @@ function inline(text: string): ReactNode[] {
     const link = part.match(/^\[([^\]]+)\]\((https:\/\/[^\s)]+)\)$/) ?? (part.startsWith("https://") ? [part, part, part] : null);
     if (link)
       return (
-        <a key={i} href={link[2]} onClick={(e) => (e.preventDefault(), api.openUrl(link[2]))} className="text-accent-2 underline underline-offset-2 hover:text-white">
+        <a key={i} href={link[2]} onClick={(e) => (e.preventDefault(), confirm(`Ouvrir ${new URL(link[2]).host} ?`) && api.openUrl(link[2]))} className="text-accent-2 underline underline-offset-2 hover:text-white">
           {link[1]}
         </a>
       );
