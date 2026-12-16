@@ -20,9 +20,9 @@ const MASTER = 0.35; // plafond global : le curseur de volume va de 0 à ce nive
 const ENABLED_KEY = "sfxEnabled";
 const VOLUME_KEY = "sfxVolume";
 
-export const sfxEnabled = () => localStorage.getItem(ENABLED_KEY) === "1";
+export const sfxEnabled = () => localStorage.getItem(ENABLED_KEY) !== "0"; // activés par défaut
 export const setSfxEnabled = (on: boolean) => localStorage.setItem(ENABLED_KEY, on ? "1" : "0");
-export const sfxVolume = () => Number(localStorage.getItem(VOLUME_KEY) ?? 0.5);
+export const sfxVolume = () => Number(localStorage.getItem(VOLUME_KEY) ?? 0.3);
 export function setSfxVolume(v: number) {
   localStorage.setItem(VOLUME_KEY, String(v));
   if (master) master.gain.value = v * MASTER;

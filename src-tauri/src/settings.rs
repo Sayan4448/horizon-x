@@ -32,6 +32,8 @@ pub struct Settings {
     pub auto_install_updates: bool,
     /// Dossiers personnalisés : id de launcher (`prism`, `curseforge`…, `steam`) -> chemin.
     pub custom_paths: BTreeMap<String, String>,
+    /// Exécutables de jeux ajoutés à la main dans la Bibliothèque.
+    pub custom_games: Vec<String>,
     pub ollama_url: String,
     pub lmstudio_url: String,
     /// Modèle choisi par fournisseur IA.
@@ -49,6 +51,7 @@ impl Default for Settings {
             backup_game_files: true,
             auto_install_updates: false,
             custom_paths: BTreeMap::new(),
+            custom_games: Vec::new(),
             ollama_url: "http://localhost:11434".into(),
             lmstudio_url: "http://localhost:1234".into(),
             ai_models: BTreeMap::new(),

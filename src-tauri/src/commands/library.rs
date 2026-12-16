@@ -10,6 +10,8 @@ use tauri::{AppHandle, Manager};
 
 /// Dossiers d'installation du dernier scan : seuls ceux-ci peuvent être ouverts ou mesurés.
 static KNOWN_DIRS: OnceLock<Mutex<HashMap<String, PathBuf>>> = OnceLock::new();
+/// Exe des jeux locaux du dernier scan : seuls ceux-ci peuvent être lancés directement.
+static KNOWN_EXES: OnceLock<Mutex<HashMap<String, PathBuf>>> = OnceLock::new();
 
 fn known_dir(game_id: &str) -> Result<PathBuf, AppError> {
     let map = KNOWN_DIRS.get_or_init(Default::default).lock().map_err(|e| AppError::Io(e.to_string()))?;
@@ -43,7 +45,6 @@ fn dir_size(root: &Path, deadline: Instant) -> Option<u64> {
 }
 
 /// Sites que l'app peut ouvrir dans le navigateur (liens générés par l'IA ou l'optimiseur).
-const ALLOWED_URLS: &[&str] = &["https://www.amazon.fr/", "https://modrinth.com/", "https://www.curseforge.com/", "https://nextdns.io/"];
 
 #[tauri::command]
 pub async fn scan_games(app: AppHandle) -> Result<Vec<scanner::Game>, AppError> {
@@ -54,6 +55,13 @@ pub async fn scan_games(app: AppHandle) -> Result<Vec<scanner::Game>, AppError> 
     let games = blocking(scanner::scan_all).await?;
     if let Ok(mut map) = KNOWN_DIRS.get_or_init(Default::default).lock() {
         *map = games.iter().map(|g| (g.id.clone(), g.install_dir.clone())).collect();
+    }
+    if let Ok(mut map) = KNOWN_EXES.get_or_init(Default::default).lock() {
+        *map = games
+            .iter()
+            .filter(|g| g.store == scanner::Store::Local)
+            .map(|g| (g.id.clone(), PathBuf::from(&g.launch_uri)))
+            .collect();
     }
     Ok(games)
 }
@@ -77,15 +85,19 @@ pub async fn game_size(game_id: String) -> Result<Option<u64>, AppError> {
 /// Renvoie les étapes du Boost.
 #[tauri::command]
 pub async fn launch_game(game_id: String, launch_uri: String) -> Result<Vec<String>, AppError> {
-    // Frontière de confiance : seules les URI des stores connus sont ouvertes.
-    if !scanner::LAUNCH_SCHEMES.iter().any(|s| launch_uri.starts_with(s)) {
+    // Frontière de confiance : URI des stores connus, ou exe d'un jeu local trouvé par le scan.
+    let local = KNOWN_EXES.get_or_init(Default::default).lock().ok().and_then(|m| m.get(&game_id).cloned());
+    if local.is_none() && !scanner::LAUNCH_SCHEMES.iter().any(|s| launch_uri.starts_with(s)) {
         return Err(AppError::Invalid(format!("URI non autorisée : {launch_uri}")));
     }
     blocking(move || {
         let s = settings::load();
         library_log::record(&game_id);
         // explorer.exe et non `cmd /C start` : le `&` des URI Epic casserait la ligne de commande.
-        sys::command("explorer.exe").arg(&launch_uri).spawn()?;
+        match &local {
+            Some(exe) => std::process::Command::new(exe).current_dir(exe.parent().unwrap_or(exe)).spawn()?,
+            None => sys::command("explorer.exe").arg(&launch_uri).spawn()?,
+        };
         Ok(if s.boost_on_launch { tweaks::boost::run(&s) } else { Vec::new() })
     })
     .await?
@@ -93,9 +105,36 @@ pub async fn launch_game(game_id: String, launch_uri: String) -> Result<Vec<Stri
 
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), AppError> {
-    if !ALLOWED_URLS.iter().any(|p| url.starts_with(p)) {
+    // Liens web cliqués par l'utilisateur (sources de l'IA) : https seul, sans espace ni guillemet.
+    if !url.starts_with("https://") || url.contains(|c: char| c.is_whitespace() || c == '"') {
         return Err(AppError::Invalid(format!("lien non autorisé : {url}")));
     }
     sys::command("explorer.exe").arg(&url).spawn()?;
     Ok(())
+}
+
+/// Ajoute un exe choisi dans la boîte de dialogue ; `false` si annulé.
+#[tauri::command]
+pub async fn add_custom_game(app: AppHandle) -> Result<bool, AppError> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = blocking(move || {
+        app.dialog().file().add_filter("Jeu", &["exe"]).blocking_pick_file().and_then(|p| p.into_path().ok())
+    })
+    .await?;
+    let Some(exe) = picked else { return Ok(false) };
+    let mut s = settings::load();
+    let exe = exe.display().to_string();
+    if !s.custom_games.contains(&exe) {
+        s.custom_games.push(exe);
+        settings::save(&s)?;
+    }
+    Ok(true)
+}
+
+/// Retire un jeu ajouté à la main (id `local:<chemin>`).
+#[tauri::command]
+pub fn remove_custom_game(game_id: String) -> Result<(), AppError> {
+    let mut s = settings::load();
+    s.custom_games.retain(|p| format!("local:{}", p.to_lowercase()) != game_id);
+    settings::save(&s)
 }

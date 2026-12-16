@@ -8,6 +8,7 @@ import {
   type Settings,
   type Skill,
   type TweakState,
+  STORE_LABEL,
 } from "../lib/api";
 import { PageHeader, buttonClass } from "../components/PageHeader";
 import { Markdown, type TokenKind } from "../components/Markdown";
@@ -51,6 +52,7 @@ export function Assistant() {
 
   const [messages, setMessages] = useState<Msg[]>([]);
   const [research, setResearch] = useState(false);
+  const canResearch = provider === "claude" || provider === "xai";
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [refs, setRefs] = useState<Target[]>([]);
@@ -89,7 +91,7 @@ export function Assistant() {
       .scanGames()
       .catch(() => [])
       .then((games) =>
-        setTargets(games.map((g): Target => ({ key: `game:${g.id}`, kind: "game", label: g.name, sub: g.store === "steam" ? "Steam" : "Epic" }))),
+        setTargets(games.map((g): Target => ({ key: `game:${g.id}`, kind: "game", label: g.name, sub: STORE_LABEL[g.store] }))),
       );
   }, []);
 
@@ -161,7 +163,7 @@ export function Assistant() {
     setError(null);
     setPending(true);
     tuneApi
-      .ask({ provider, messages: history, skill: activeSkill, refs: refs.map((r) => r.key), research: research && provider === "claude" })
+      .ask({ provider, messages: history, skill: activeSkill, refs: refs.map((r) => r.key), research: research && canResearch })
       .then((answer) => id === conversation.current && setMessages((m) => [...m, { role: "assistant", text: answer, gameId }]))
       .catch((e) => id === conversation.current && setError(err(e)))
       .finally(() => id === conversation.current && setPending(false));
@@ -363,12 +365,12 @@ export function Assistant() {
             <input
               type="checkbox"
               className="accent-[var(--color-accent)]"
-              checked={research && provider === "claude"}
-              disabled={provider !== "claude"}
+              checked={research && canResearch}
+              disabled={!canResearch}
               onChange={(e) => setResearch(e.target.checked)}
             />
             <span className="shrink-0 whitespace-nowrap">{t("tune.research")}</span>
-            <span className="text-zinc-500">· {provider === "claude" ? t("tune.researchHint") : t("tune.researchUnavailable")}</span>
+            <span className="text-zinc-500">· {canResearch ? t("tune.researchHint") : t("tune.researchUnavailable")}</span>
           </label>
         )}
         {mode === "game" && <GameBar targets={targets} value={gameTarget} onChange={pickGame} />}

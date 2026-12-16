@@ -2,7 +2,7 @@
 import { errorText as rawErrorText } from "../lib/api";
 import { translate, useI18n, type Lang, type MessageKey } from "../lib/i18n";
 
-export const locale = (lang: Lang) => (lang === "fr" ? "fr-FR" : "en-US");
+export const locale = (lang: Lang) => ({ fr: "fr-FR", en: "en-US", ja: "ja-JP" })[lang];
 
 export function formatNumber(value: number, lang: Lang, digits = 0): string {
   return value.toLocaleString(locale(lang), { minimumFractionDigits: digits, maximumFractionDigits: digits });

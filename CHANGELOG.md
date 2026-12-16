@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables de Horizon X. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.6] — 2026-12-16
+
+### Ajouté
+- Jeux hors store : détection des raccourcis du Bureau (Unity, Godot, GZDoom…), Roblox, ajout manuel d'un .exe.
+- Recherche web avec Grok (xAI) et liens cliquables dans les réponses de l'assistant.
+- Japonais (partiel), section À propos avec la vraie version et le lien GitHub.
+
+### Modifié
+- Animations et sons activés par défaut ; la vitrine ne change plus au survol.
+
 ## [1.0.5] — 2026-12-15
 
 ### Ajouté

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type Game } from "../../lib/api";
+import { STORE_LABEL, api, type Game } from "../../lib/api";
 import { ArtImage } from "../../components/ArtImage";
 import { primaryButtonClass, buttonClass } from "../../components/PageHeader";
 import { useFormat } from "../../components/format";
@@ -8,7 +8,7 @@ import { LaunchFeedback, Modal, useLaunch } from "./shared";
 import { TuneModal } from "./TuneModal";
 
 /** Fiche d'un jeu : visuel, infos du scanner, Jouer / Optimiser / Ouvrir le dossier. Échap ferme. */
-export function GameDetail({ game, onClose }: { game: Game; onClose: () => void }) {
+export function GameDetail({ game, onClose, onRemoved }: { game: Game; onClose: () => void; onRemoved: () => void }) {
   const { t } = useI18n();
   const { playtime, ago, err, bytes } = useFormat();
   const { busy, steps, error, launch } = useLaunch(() => api.launchGame(game.id, game.launchUri));
@@ -26,7 +26,7 @@ export function GameDetail({ game, onClose }: { game: Game; onClose: () => void 
   }, [game.id]);
 
   const rows: [string, string][] = [
-    [t("detail.store"), game.store === "steam" ? "Steam" : "Epic Games"],
+    [t("detail.store"), STORE_LABEL[game.store]],
     [t("detail.playtime"), playtime(game.playtimeMinutes) || t("detail.never")],
     [t("detail.lastPlayed"), game.lastPlayed ? ago(game.lastPlayed) : t("detail.never")],
     [t("detail.size"), size === undefined ? t("detail.sizeLoading") : size === null ? t("detail.sizeUnknown") : bytes(size)],
@@ -89,6 +89,11 @@ export function GameDetail({ game, onClose }: { game: Game; onClose: () => void 
           >
             {t("detail.openFolder")}
           </button>
+          {game.store === "local" && (
+            <button type="button" onClick={() => api.removeCustomGame(game.id).then(onRemoved, (e) => setFolderError(err(e)))} className={buttonClass}>
+              {t("detail.remove")}
+            </button>
+          )}
           <LaunchFeedback steps={steps} error={error} />
           {folderError && (
             <p role="alert" className="text-xs text-red-300">

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { api } from "../lib/api";
 
 export type TokenKind = "tweak" | "action" | "amazon";
 
@@ -81,7 +82,14 @@ export function Markdown({ text, renderToken, renderFile, renderTune }: Props) {
 }
 
 function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g).map((part, i) => {
+  return text.split(/(\[[^\]]+\]\(https:\/\/[^\s)]+\)|https:\/\/[^\s)\]]+|\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g).map((part, i) => {
+    const link = part.match(/^\[([^\]]+)\]\((https:\/\/[^\s)]+)\)$/) ?? (part.startsWith("https://") ? [part, part, part] : null);
+    if (link)
+      return (
+        <a key={i} href={link[2]} onClick={(e) => (e.preventDefault(), api.openUrl(link[2]))} className="text-accent-2 underline underline-offset-2 hover:text-white">
+          {link[1]}
+        </a>
+      );
     if (part.length > 4 && part.startsWith("**") && part.endsWith("**"))
       return <strong key={i} className="font-semibold text-white">{part.slice(2, -2)}</strong>;
     if (part.length > 2 && part.startsWith("`") && part.endsWith("`"))

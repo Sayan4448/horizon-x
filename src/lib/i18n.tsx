@@ -3,22 +3,24 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { fr } from "../locales/fr";
 import { en } from "../locales/en";
+import { ja } from "../locales/ja";
 
-export type Lang = "fr" | "en";
+export type Lang = "fr" | "en" | "ja";
 export type MessageKey = keyof typeof fr;
 
-const DICTS: Record<Lang, Partial<Record<MessageKey, string>>> = { fr, en };
+const DICTS: Record<Lang, Partial<Record<MessageKey, string>>> = { fr, en, ja };
 const STORAGE_KEY = "lang";
 
 function initialLang(): Lang {
   const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved === "fr" || saved === "en") return saved;
-  return navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";
+  if (saved === "fr" || saved === "en" || saved === "ja") return saved;
+  const nav = navigator.language.toLowerCase();
+  return nav.startsWith("fr") ? "fr" : nav.startsWith("ja") ? "ja" : "en";
 }
 
 /** Remplace `{nom}` par vars.nom. Clé absente en anglais : texte français. */
 export function translate(lang: Lang, key: MessageKey, vars?: Record<string, string | number>): string {
-  const text = DICTS[lang][key] ?? fr[key] ?? key;
+  const text = DICTS[lang][key] ?? (lang === "ja" ? en[key] : undefined) ?? fr[key] ?? key;
   return vars ? text.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m)) : text;
 }
 

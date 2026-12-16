@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { api, type Game } from "../../lib/api";
+import { STORE_LABEL, api, type Game } from "../../lib/api";
 import { ArtImage } from "../../components/ArtImage";
 import { primaryButtonClass } from "../../components/PageHeader";
 import { LaunchFeedback, useLaunch } from "./shared";
@@ -183,7 +183,7 @@ function HeroLayer({ game, label, state, onGone, onOpen }: { game: Game; label: 
   const { playtime: formatPlaytime, ago } = useFormat();
   const { busy, steps, error, launch } = useLaunch(() => api.launchGame(game.id, game.launchUri));
 
-  const source = game.store === "steam" ? "Steam" : "Epic Games";
+  const source = STORE_LABEL[game.store];
   const playtime = formatPlaytime(game.playtimeMinutes);
   const meta = [
     playtime ? t("library.playtime", { time: playtime }) : game.lastPlayed ? null : t("library.neverPlayed"),

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type Game } from "../lib/api";
+import { useEffect, useMemo, useState } from "react";
+import { api, type Game, type Store } from "../lib/api";
 import { PageHeader, buttonClass } from "../components/PageHeader";
 import { Hero, HeroSkeleton, byLastPlayed } from "./library/Hero";
 import { GameGrid } from "./library/GameGrid";
@@ -10,7 +10,7 @@ import { useI18n } from "../lib/i18n";
 import { useCountUp } from "../lib/motion";
 import { play } from "../lib/sfx";
 
-type Tab = "all" | "steam" | "epic";
+type Tab = "all" | Store;
 
 // Dernier scan gardé : la bibliothèque s'affiche aussitôt au démarrage, puis se rafraîchit en arrière-plan.
 const CACHE_KEY = "hx.games";
@@ -62,27 +62,18 @@ export function Library() {
 
   const q = query.trim().toLowerCase();
   const visibleGames = useMemo(
-    () => games && games.filter((g) => (tab === "all" || g.store === tab) && g.name.toLowerCase().includes(q)),
+    () => games && games.filter((g) => (tab === "all" || g.store === tab || (tab === "local" && g.store === "roblox")) && g.name.toLowerCase().includes(q)),
     [games, tab, q],
   );
   const showcase = useMemo(() => (games ? byLastPlayed(games) : []), [games]);
   const featured = showcase.find((g) => g.id === featuredId) ?? showcase[0] ?? null;
-  // Survol ou focus d'un poster : il passe à la une.
-  const featuredRef = useRef(featured?.id);
-  featuredRef.current = featured?.id;
-  const feature = (g: Game) => {
-    if (g.id === featuredRef.current) return;
-    featuredRef.current = g.id;
-    setFeaturedId(g.id);
-    play("switch");
-  };
-
   const detail = games?.find((g) => g.id === detailId) ?? null;
 
   const tabs: { id: Tab; label: string; n: number }[] = [
     { id: "all", label: t("library.tabAll"), n: games?.length ?? 0 },
     { id: "steam", label: "Steam", n: games?.filter((g) => g.store === "steam").length ?? 0 },
     { id: "epic", label: "Epic", n: games?.filter((g) => g.store === "epic").length ?? 0 },
+    { id: "local", label: t("library.tabOther"), n: games?.filter((g) => g.store === "local" || g.store === "roblox").length ?? 0 },
   ];
   const total = tabs.find((x) => x.id === tab)?.n ?? 0;
   const shown = Math.round(useCountUp(visibleGames?.length ?? 0));
@@ -116,6 +107,9 @@ export function Library() {
               ),
             }))}
           />
+          <button type="button" className={buttonClass} onClick={() => api.addCustomGame().then((added) => added && scan(true), () => {})}>
+            {t("library.addGame")}
+          </button>
           <button type="button" className={buttonClass} onClick={() => scan(true)} disabled={scanning}>
             {scanning ? t("library.scanBusy") : t("library.rescan")}
           </button>
@@ -127,8 +121,8 @@ export function Library() {
       {visibleGames?.length === 0 && (
         <p className="text-sm text-zinc-500">{games?.length === 0 ? t("library.noGames") : t("library.noMatch")}</p>
       )}
-      <GameGrid games={visibleGames} onFeature={feature} onOpen={(g) => setDetailId(g.id)} />
-      {detail && <GameDetail game={detail} onClose={() => setDetailId(null)} />}
+      <GameGrid games={visibleGames} onOpen={(g) => setDetailId(g.id)} />
+      {detail && <GameDetail game={detail} onClose={() => setDetailId(null)} onRemoved={() => (setDetailId(null), scan(true))} />}
     </div>
   );
 }

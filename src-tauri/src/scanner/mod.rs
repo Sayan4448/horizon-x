@@ -1,6 +1,7 @@
 //! Détection des jeux installés. Chaque store a son module ; un store absent donne une liste vide.
 
 mod epic;
+mod local;
 mod steam;
 mod vdf;
 
@@ -12,6 +13,9 @@ use std::{collections::HashSet, path::PathBuf};
 pub enum Store {
     Steam,
     Epic,
+    /// Raccourci du Bureau ou exe ajouté à la main.
+    Local,
+    Roblox,
 }
 
 /// Visuels d'un jeu : candidats par ordre de préférence. Chemin absolu = fichier local
@@ -44,13 +48,14 @@ pub struct Game {
 }
 
 /// Schémas d'URI que `launch_game` accepte. Tout le reste est refusé.
-pub const LAUNCH_SCHEMES: &[&str] = &["steam://", "com.epicgames.launcher://"];
+pub const LAUNCH_SCHEMES: &[&str] = &["steam://", "com.epicgames.launcher://", "roblox://"];
 
 pub fn scan_all() -> Vec<Game> {
     let mut seen = HashSet::new();
     let mut games: Vec<Game> = steam::scan()
         .into_iter()
         .chain(epic::scan())
+        .chain(local::scan(&crate::settings::load().custom_games))
         // Une même bibliothèque Steam peut être listée deux fois (casse, slashs).
         .filter(|g| seen.insert(g.id.clone()))
         .collect();

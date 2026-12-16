@@ -95,6 +95,22 @@ pub fn openai_chat(base: &str, key: Option<&str>, model: &str, messages: &[ChatM
         .ok_or_else(|| AppError::Io("réponse vide du modèle".into()))
 }
 
+/// Grok avec recherche web côté serveur xAI (API Responses, outil `web_search`). Texte seul.
+pub fn xai_research(base: &str, key: &str, model: &str, messages: &[ChatMessage]) -> Result<String, AppError> {
+    let input: Vec<Value> = messages.iter().map(|m| json!({ "role": m.role, "content": m.text })).collect();
+    let body = json!({ "model": model, "input": input, "tools": [{ "type": "web_search" }] });
+    let json = send(&format!("{base}/responses"), Some(key), Some(&body), CHAT_TIMEOUT)?;
+    let text: String = json["output"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|o| o["content"].as_array().into_iter().flatten())
+        .filter_map(|c| c["text"].as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some(text.trim().to_owned()).filter(|s| !s.is_empty()).ok_or_else(|| AppError::Io("réponse vide du modèle".into()))
+}
+
 pub fn ollama_models(url: &str) -> Result<Vec<String>, AppError> {
     let json = send(&format!("{url}/api/tags"), None, None, 3)?;
     Ok(json["models"].as_array().into_iter().flatten().filter_map(|m| m["name"].as_str().map(str::to_owned)).collect())

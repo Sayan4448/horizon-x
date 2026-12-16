@@ -3,7 +3,8 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 // ---------- Bibliothèque ----------
-export type Store = "steam" | "epic";
+export type Store = "steam" | "epic" | "local" | "roblox";
+export const STORE_LABEL: Record<Store, string> = { steam: "Steam", epic: "Epic Games", local: "Local", roblox: "Roblox" };
 
 /** Candidats par ordre de préférence : chemin local absolu ou URL. */
 export interface Art {
@@ -173,6 +174,8 @@ export const api = {
   launchGame: (gameId: string, launchUri: string) => invoke<string[]>("launch_game", { gameId, launchUri }),
   /** Ouvre le dossier d'installation d'un jeu scanné. */
   openGameFolder: (gameId: string) => invoke<void>("open_game_folder", { gameId }),
+  addCustomGame: () => invoke<boolean>("add_custom_game"),
+  removeCustomGame: (gameId: string) => invoke<void>("remove_custom_game", { gameId }),
   /** Taille du dossier du jeu en octets (null si trop long à mesurer). */
   gameSize: (gameId: string) => invoke<number | null>("game_size", { gameId }),
   /** Liens autorisés : amazon.fr, modrinth.com, curseforge.com, nextdns.io. */

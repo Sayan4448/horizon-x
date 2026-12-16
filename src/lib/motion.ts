@@ -9,7 +9,8 @@ const systemReduced = () => matchMedia("(prefers-reduced-motion: reduce)").match
 
 export function motionPref(): MotionPref {
   const v = localStorage.getItem(KEY);
-  return v === "full" || v === "reduced" ? v : "system";
+  // Défaut = animations complètes, même si Windows les coupe ; "system" seulement si l'utilisateur l'a choisi.
+  return v === "system" || v === "reduced" ? v : "full";
 }
 
 /** Le CSS lit [data-motion] : "reduced" coupe tout, "full" ignore prefers-reduced-motion. */

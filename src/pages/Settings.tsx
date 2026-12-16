@@ -5,6 +5,7 @@ import { Switch } from "../components/Switch";
 import { Tabs } from "./library/shared";
 import { useFormat } from "../components/format";
 import { useI18n, type Lang } from "../lib/i18n";
+import { getVersion } from "@tauri-apps/api/app";
 import { motionPref, setMotionPref, systemPrefersReduced, useIndicator, type MotionPref } from "../lib/motion";
 import { play, setSfxEnabled, setSfxVolume, sfxEnabled, sfxVolume } from "../lib/sfx";
 
@@ -21,6 +22,7 @@ const SECTIONS = ["general", "safety", "paths", "ai", "about"] as const;
 const LANGS: { id: Lang; label: string }[] = [
   { id: "fr", label: "Français" },
   { id: "en", label: "English" },
+  { id: "ja", label: "日本語" },
 ];
 
 export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
@@ -31,6 +33,8 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
   const [section, setSection] = useState<(typeof SECTIONS)[number]>("general");
   const saveTimer = useRef<number | undefined>(undefined);
   const { t, lang, setLang } = useI18n();
+  const [version, setVersion] = useState("…");
+  useEffect(() => void getVersion().then(setVersion, () => {}), []);
   const { err } = useFormat();
   const [sectionsRef, sectionPill] = useIndicator<HTMLElement>(settings && section);
   const [langRef, langPill] = useIndicator<HTMLDivElement>(settings && section + lang);
@@ -271,7 +275,10 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
           {section === "about" && (
             <Card>
               <div className="dot text-2xl text-white">Horizon X</div>
-              <p className="mt-2 text-sm text-zinc-400">{t("settings.aboutVersion", { version: "1.0.0" })}</p>
+              <p className="mt-2 text-sm text-zinc-400">{t("settings.aboutVersion", { version })}</p>
+              <button type="button" className={`${buttonClass} mt-3`} onClick={() => api.openUrl("https://github.com/Sayan4448/horizon-x")}>
+                GitHub
+              </button>
               <p className="mt-3 text-xs text-zinc-500">
                 {t("settings.aboutFiles")}
               </p>

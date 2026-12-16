@@ -80,6 +80,8 @@ fn main() {
             library::scan_games,
             library::launch_game,
             library::open_game_folder,
+            library::add_custom_game,
+            library::remove_custom_game,
             library::game_size,
             library::open_url,
             optimizer::list_tweaks,
