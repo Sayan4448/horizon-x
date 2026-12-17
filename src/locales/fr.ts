@@ -717,4 +717,6 @@ export const fr = {
   "theme.aurore.desc": "Dégradé rose et bleu, très coloré.",
   "theme.classique": "Classique",
   "theme.classique.desc": "L'apparence d'origine, sombre et sobre.",
+  "glass.title": "Effet verre (glassmorphism)",
+  "glass.desc": "Boutons et menus en verre qui réfracte l'arrière-plan. Activé d'office sur les PC puissants ; désactivez-le si l'app rame.",
 } as const;

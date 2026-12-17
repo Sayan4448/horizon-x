@@ -75,4 +75,5 @@ export const ja: Partial<Record<keyof typeof fr, string>> = {
   "theme.nouveau": "ニュー",
   "theme.aurore": "オーロラ",
   "theme.classique": "クラシック",
+  "glass.title": "ガラス効果",
 };

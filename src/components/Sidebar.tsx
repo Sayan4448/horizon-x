@@ -64,7 +64,7 @@ export function Sidebar({ page, onNavigate, elevated, onElevate }: Props) {
         <span
           aria-hidden
           style={pill}
-          className="absolute top-0 left-0 rounded-2xl border border-white/20 bg-gradient-to-r from-accent/25 via-white/10 to-accent-2/15 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.25),0_8px_20px_-8px_rgb(139_108_255/0.55)] before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent-2 before:shadow-[0_0_10px_var(--color-accent-2)]"
+          className="liquid absolute top-0 left-0 rounded-2xl border border-white/20 bg-gradient-to-r from-accent/25 via-white/10 to-accent-2/15 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.25),0_8px_20px_-8px_rgb(139_108_255/0.55)] before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent-2 before:shadow-[0_0_10px_var(--color-accent-2)]"
         />
         {ITEMS.map((item) => {
           const active = item.id === page;

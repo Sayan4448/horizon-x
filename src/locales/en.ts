@@ -718,4 +718,6 @@ export const en: Partial<Record<keyof typeof fr, string>> = {
   "theme.aurore.desc": "Pink and blue gradient, very colorful.",
   "theme.classique": "Classic",
   "theme.classique.desc": "The original look, dark and understated.",
+  "glass.title": "Glass effect (glassmorphism)",
+  "glass.desc": "Buttons and menus made of glass that refracts the background. On by default on powerful PCs; turn it off if the app lags.",
 };

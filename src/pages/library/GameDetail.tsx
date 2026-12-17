@@ -34,6 +34,7 @@ export function GameDetail({ game, onClose, onRemoved }: { game: Game; onClose: 
 
   return (
     <>
+      {!tuning && (
       <Modal title={game.name} onClose={onClose} wide>
         <div className="-mx-6 -mt-5 mb-5 h-48 overflow-hidden">
           <div className="relative size-full">
@@ -112,6 +113,7 @@ export function GameDetail({ game, onClose, onRemoved }: { game: Game; onClose: 
           )}
         </div>
       </Modal>
+      )}
       {tuning && <TuneModal game={game} onClose={() => setTuning(false)} />}
     </>
   );

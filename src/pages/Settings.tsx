@@ -6,6 +6,7 @@ import { Tabs } from "./library/shared";
 import { useFormat } from "../components/format";
 import { useI18n, type Lang } from "../lib/i18n";
 import { ThemePicker } from "../components/ThemePicker";
+import { glassEnabled, setGlass } from "../lib/theme";
 import { getVersion } from "@tauri-apps/api/app";
 import { motionPref, setMotionPref, systemPrefersReduced, useIndicator, type MotionPref } from "../lib/motion";
 import { play, setSfxEnabled, setSfxVolume, sfxEnabled, sfxVolume } from "../lib/sfx";
@@ -35,6 +36,7 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
   const saveTimer = useRef<number | undefined>(undefined);
   const { t, lang, setLang } = useI18n();
   const [version, setVersion] = useState("…");
+  const [glass, setGlassState] = useState(glassEnabled);
   useEffect(() => void getVersion().then(setVersion, () => {}), []);
   const { err } = useFormat();
   const [sectionsRef, sectionPill] = useIndicator<HTMLElement>(settings && section);
@@ -79,7 +81,7 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
 
       <div className="grid grid-cols-[200px_1fr] gap-6">
         <nav ref={sectionsRef} className="relative flex flex-col gap-1 self-start" aria-label={t("settings.sections")}>
-          <span aria-hidden style={sectionPill} className="absolute top-0 left-0 rounded-xl bg-white/10" />
+          <span aria-hidden style={sectionPill} className="liquid absolute top-0 left-0 rounded-xl bg-white/10" />
           {SECTIONS.map((s) => (
             <button
               key={s}
@@ -104,9 +106,12 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
                 <h3 className="text-sm font-medium text-white">{t("theme.title")}</h3>
                 <div className="mt-3"><ThemePicker /></div>
               </Card>
+              <Row title={t("glass.title")} desc={t("glass.desc")}>
+                <Switch checked={glass} onChange={(v) => (setGlass(v), setGlassState(v))} label={t("glass.title")} />
+              </Row>
               <Row title={t("settings.language")} desc={t("settings.languageDesc")}>
                 <div ref={langRef} role="group" aria-label={t("settings.language")} className="glass relative flex shrink-0 rounded-xl p-1">
-                  <span aria-hidden style={langPill} className="absolute top-0 left-0 rounded-lg bg-white/10" />
+                  <span aria-hidden style={langPill} className="liquid absolute top-0 left-0 rounded-lg bg-white/10" />
                   {LANGS.map((l) => (
                     <button
                       key={l.id}

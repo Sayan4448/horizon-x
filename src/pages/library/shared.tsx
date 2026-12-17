@@ -106,7 +106,7 @@ export function Tabs<T extends string>({
   const [ref, pill] = useIndicator<HTMLDivElement>(value);
   return (
     <div ref={ref} role="group" aria-label={label} className="glass relative flex flex-wrap rounded-xl p-1">
-      <span aria-hidden style={pill} className="absolute top-0 left-0 rounded-lg bg-white/10" />
+      <span aria-hidden style={pill} className="liquid absolute top-0 left-0 rounded-lg bg-white/10" />
       {items.map((t) => (
         <button
           key={t.id}

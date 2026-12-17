@@ -4,6 +4,13 @@ Toutes les évolutions notables de Horizon X. Format inspiré de [Keep a Changel
 
 ## [1.0.9] — 2026-12-17
 
+### Ajouté
+- Vrai effet verre (glassmorphism) sur les menus et pastilles, réglable dans Paramètres, activé d'office sur les PC puissants.
+
+### Corrigé
+- « Optimiser » depuis la fiche d'un jeu s'ouvre au premier plan.
+- Fond d'écran plus sobre.
+
 ### Sécurité
 - Nettoyage du cache navigateur : ne suit plus aucun lien ni jonction et reste dans le dossier du navigateur.
 

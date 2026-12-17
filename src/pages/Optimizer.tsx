@@ -39,7 +39,7 @@ export function Optimizer({ elevated, onElevate }: Props) {
   useEffect(() => {
     api.listTweaks().then(setTweaks).catch((e) => setError(err(e)));
     loadActions();
-    api.browserList().then(setBrowsers).catch(() => {});
+    api.browserList().then((b) => setBrowsers(b ?? [])).catch(() => {});
   }, []);
 
   const all = tweaks ?? [];

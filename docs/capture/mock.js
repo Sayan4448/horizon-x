@@ -2,6 +2,8 @@
 (() => {
   const lang = window.__SHOT_LANG || "fr";
   localStorage.setItem("wizardDone", "1");
+  localStorage.setItem("theme", localStorage.getItem("theme") ?? "nouveau");
+  localStorage.setItem("glass", "1");
   localStorage.setItem("lang", lang);
   localStorage.setItem("aiProvider", "claude");
 
@@ -156,6 +158,7 @@ To gain a few frames in *Neon Drift*:
     get_settings: () => settings,
     save_settings: () => null,
     scan_games: () => games,
+    browser_list: () => [],
     mc_launchers: () => [], mc_instances: () => [],
     list_tweaks: () => tweaks,
     set_tweak: (a) => ({ ...tweaks.find((t) => t.id === a.id), enabled: a.enabled }),
