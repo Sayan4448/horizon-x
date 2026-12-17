@@ -71,4 +71,8 @@ export const ja: Partial<Record<keyof typeof fr, string>> = {
   "settings.language": "言語",
   "settings.languageDesc": "インターフェースの言語。すぐに反映されます。",
   "settings.aboutVersion": "バージョン {version} · ゲームランチャー、Windows最適化、AIコパイロット。",
+  "theme.title": "テーマ",
+  "theme.nouveau": "ニュー",
+  "theme.aurore": "オーロラ",
+  "theme.classique": "クラシック",
 };

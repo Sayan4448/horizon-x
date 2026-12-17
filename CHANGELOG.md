@@ -2,6 +2,15 @@
 
 Toutes les évolutions notables de Horizon X. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.8] — 2026-12-17
+
+### Ajouté
+- 3 thèmes au choix (Nouveau, Aurore, Classique), proposés au premier lancement et dans Paramètres.
+- Onglet Navigateur : RAM, cache et économiseur de mémoire pour Brave, Chrome, Edge, Opera, Vivaldi et Firefox, sans toucher aux connexions.
+- Aperçu avant nettoyage : ce que chaque nettoyage fait et ce qu'il laisse intact.
+- Wi-Fi : boost et conseils 2,4 / 5 GHz ; priorité des jeux et souris brute.
+- Icônes et visuels pour les jeux hors Steam.
+
 ## [1.0.7] — 2026-12-16
 
 ### Sécurité

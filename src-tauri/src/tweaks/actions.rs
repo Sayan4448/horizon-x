@@ -14,6 +14,12 @@ pub struct ActionInfo {
     pub id: &'static str,
     pub label: &'static str,
     pub description: &'static str,
+    /// Explication détaillée de ce qui sera supprimé/modifié avant confirmation.
+    pub details: &'static str,
+    /// Ce qui reste intact (sessions, mots de passe, jeux…).
+    pub preserves: &'static str,
+    /// Avertissement éventuel avant d'exécuter.
+    pub warning: Option<&'static str>,
     /// `cleanup`, `network` ou `system`.
     pub category: &'static str,
     pub needs_admin: bool,
@@ -70,6 +76,14 @@ fn log_dirs() -> Vec<PathBuf> {
     dirs.into_iter().filter(|d| d.is_dir()).collect()
 }
 
+fn wu_cache_dirs() -> Vec<PathBuf> {
+    let Some(root) = env::var_os("SystemRoot").map(PathBuf::from) else {
+        return Vec::new();
+    };
+    let p = root.join(r"SoftwareDistribution\Download");
+    p.is_dir().then_some(p).into_iter().collect()
+}
+
 pub fn list() -> Vec<ActionInfo> {
     let size = |dirs: Vec<PathBuf>| Some(dirs.iter().map(|d| dir_size(d)).sum());
     vec![
@@ -77,14 +91,31 @@ pub fn list() -> Vec<ActionInfo> {
             id: "clean_temp",
             label: "Fichiers temporaires",
             description: "Vide %TEMP% et C:\\Windows\\Temp. Les fichiers en cours d'utilisation sont ignorés.",
+            details: "Supprime les fichiers temporaires dans %TEMP% et C:\\Windows\\Temp (restes d'installateurs, caches temporaires d'applications).",
+            preserves: "Vos cookies de navigateurs (Brave, Chrome, Edge…), mots de passe, jeux et documents personnels ne sont pas touchés.",
+            warning: Some("Attention : certaines applications ouvertes stockent des jetons de session temporaires ou téléchargements en cours dans %TEMP% — elles peuvent vous demander de vous reconnecter. Fermez vos logiciels importants avant de nettoyer."),
             category: "cleanup",
             needs_admin: false,
             size_bytes: size(temp_dirs()),
         },
         ActionInfo {
+            id: "clean_browser_cache",
+            label: "Cache des navigateurs",
+            description: "Vide uniquement le cache média/GPU de Brave, Chrome, Edge, Opera, Vivaldi et Firefox.",
+            details: "Supprime uniquement les dossiers Cache, Code Cache, GPUCache et DawnCache de vos navigateurs.",
+            preserves: "100 % préservés : vos comptes connectés (cookies), mots de passe enregistrés, favoris, historique, extensions et onglets ouverts.",
+            warning: None,
+            category: "cleanup",
+            needs_admin: false,
+            size_bytes: size(super::browser::all_cache_dirs()),
+        },
+        ActionInfo {
             id: "clean_shader",
             label: "Cache shader GPU",
             description: "DirectX, NVIDIA, AMD, Intel. À faire après une mise à jour pilote ; les jeux recompilent leurs shaders au lancement.",
+            details: "Vide les caches de shaders compilés (D3DSCache, NVIDIA DXCache/GLCache, AMD DxCache/VkCache, Intel ShaderCache).",
+            preserves: "Tous vos jeux, sauvegardes, comptes et réglages restent intacts.",
+            warning: Some("Au prochain lancement de vos jeux, la recompilation des shaders peut prendre quelques secondes ou causer de brèves saccades."),
             category: "cleanup",
             needs_admin: false,
             size_bytes: size(shader_dirs()),
@@ -93,14 +124,42 @@ pub fn list() -> Vec<ActionInfo> {
             id: "clean_logs",
             label: "Journaux et vidages de crash",
             description: "Rapports d'erreurs Windows (WER) et fichiers CrashDumps des applications.",
+            details: "Supprime les rapports d'erreurs Windows (WER) et les fichiers .dmp générés lors d'anciens plantages.",
+            preserves: "Système, sessions, applications et jeux intacts.",
+            warning: None,
             category: "cleanup",
             needs_admin: false,
             size_bytes: size(log_dirs()),
         },
         ActionInfo {
+            id: "clean_wu_cache",
+            label: "Cache Windows Update",
+            description: "Anciens paquets d'installation Windows Update déjà appliqués (SoftwareDistribution\\Download).",
+            details: "Vide C:\\Windows\\SoftwareDistribution\\Download pour récupérer souvent plusieurs Go.",
+            preserves: "Toutes les mises à jour déjà installées et vos fichiers personnels.",
+            warning: Some("Les mises à jour Windows en attente (non installées) devront être retéléchargées si besoin."),
+            category: "cleanup",
+            needs_admin: true,
+            size_bytes: size(wu_cache_dirs()),
+        },
+        ActionInfo {
+            id: "clean_recycle_bin",
+            label: "Vider la Corbeille",
+            description: "Supprime définitivement les fichiers placés dans la Corbeille Windows.",
+            details: "Vide la Corbeille de tous les lecteurs Windows.",
+            preserves: "Tous les dossiers normaux, logiciels et sessions.",
+            warning: Some("Suppression définitive : les fichiers actuellement dans la Corbeille ne pourront plus être restaurés."),
+            category: "cleanup",
+            needs_admin: false,
+            size_bytes: None,
+        },
+        ActionInfo {
             id: "flush_dns",
             label: "Purger le cache DNS",
             description: "Corrige les connexions vers des serveurs de jeu qui ont changé d'adresse.",
+            details: "Exécute ipconfig /flushdns pour renouveler la résolution des noms de domaine.",
+            preserves: "Aucune coupure de connexion ni perte de session.",
+            warning: None,
             category: "network",
             needs_admin: false,
             size_bytes: None,
@@ -109,6 +168,9 @@ pub fn list() -> Vec<ActionInfo> {
             id: "restore_point",
             label: "Point de restauration",
             description: "Crée un point de restauration Windows. Créé aussi automatiquement avant le premier réglage système de la session.",
+            details: "Enregistre un instantané système Windows avant toute modification.",
+            preserves: "Aucun fichier supprimé.",
+            warning: None,
             category: "system",
             needs_admin: true,
             size_bytes: None,
@@ -119,8 +181,19 @@ pub fn list() -> Vec<ActionInfo> {
 pub fn run(id: &str) -> Result<ActionResult, AppError> {
     match id {
         "clean_temp" => Ok(clean(temp_dirs())),
+        "clean_browser_cache" => Ok(clean(super::browser::all_cache_dirs())),
         "clean_shader" => Ok(clean(shader_dirs())),
         "clean_logs" => Ok(clean(log_dirs())),
+        "clean_wu_cache" => {
+            if !sys::is_elevated() {
+                return Err(AppError::NeedsAdmin("nettoyage du cache Windows Update".into()));
+            }
+            Ok(clean(wu_cache_dirs()))
+        }
+        "clean_recycle_bin" => {
+            sys::run("powershell", &["-NoProfile", "-Command", "Clear-RecycleBin -Force -ErrorAction SilentlyContinue"])?;
+            Ok(ActionResult { message: "Corbeille vidée".into(), freed_bytes: None })
+        }
         "flush_dns" => {
             sys::run("ipconfig", &["/flushdns"])?;
             Ok(ActionResult { message: "Cache DNS purgé".into(), freed_bytes: None })

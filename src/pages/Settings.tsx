@@ -5,6 +5,7 @@ import { Switch } from "../components/Switch";
 import { Tabs } from "./library/shared";
 import { useFormat } from "../components/format";
 import { useI18n, type Lang } from "../lib/i18n";
+import { ThemePicker } from "../components/ThemePicker";
 import { getVersion } from "@tauri-apps/api/app";
 import { motionPref, setMotionPref, systemPrefersReduced, useIndicator, type MotionPref } from "../lib/motion";
 import { play, setSfxEnabled, setSfxVolume, sfxEnabled, sfxVolume } from "../lib/sfx";
@@ -99,6 +100,10 @@ export function Settings({ onRestartWizard }: { onRestartWizard: () => void }) {
         <div key={section} className="flex animate-rise flex-col gap-3">
           {section === "general" && (
             <>
+              <Card>
+                <h3 className="text-sm font-medium text-white">{t("theme.title")}</h3>
+                <div className="mt-3"><ThemePicker /></div>
+              </Card>
               <Row title={t("settings.language")} desc={t("settings.languageDesc")}>
                 <div ref={langRef} role="group" aria-label={t("settings.language")} className="glass relative flex shrink-0 rounded-xl p-1">
                   <span aria-hidden style={langPill} className="absolute top-0 left-0 rounded-lg bg-white/10" />

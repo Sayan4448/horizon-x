@@ -2,11 +2,14 @@
 
 pub mod actions;
 pub mod boost;
+pub mod browser;
 pub mod dns;
+mod gametask;
 mod nagle;
 pub mod netdiag;
 pub mod power;
 mod registry;
+pub mod wifi;
 
 use crate::error::AppError;
 use registry::{Hive, RegValue};
@@ -16,6 +19,10 @@ pub enum Kind {
     Registry(RegValue),
     UltimatePower,
     Nagle,
+    MmcssGames,
+    MouseRaw,
+    WifiPowerSaving,
+    WifiNoScan,
 }
 
 pub struct Tweak {
@@ -35,6 +42,10 @@ impl Tweak {
             Kind::Registry(r) => r.read(),
             Kind::UltimatePower => power::read(),
             Kind::Nagle => nagle::read(),
+            Kind::MmcssGames => gametask::read_mmcss_games(),
+            Kind::MouseRaw => gametask::read_mouse_raw(),
+            Kind::WifiPowerSaving => wifi::read_power_saving(),
+            Kind::WifiNoScan => wifi::read_no_scan(),
         }
     }
 
@@ -43,6 +54,10 @@ impl Tweak {
             Kind::Registry(r) => r.write(enabled),
             Kind::UltimatePower => power::write(enabled),
             Kind::Nagle => nagle::write(enabled),
+            Kind::MmcssGames => gametask::write_mmcss_games(enabled),
+            Kind::MouseRaw => gametask::write_mouse_raw(enabled),
+            Kind::WifiPowerSaving => wifi::write_power_saving(enabled),
+            Kind::WifiNoScan => wifi::write_no_scan(enabled),
         }
     }
 }
@@ -166,7 +181,61 @@ pub const TWEAKS: &[Tweak] = &[
         needs_reboot: false,
         kind: reg(HKCU, r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 1, Some(0), false),
     },
-    // --- Réseau ---
+    Tweak {
+        id: "mmcss_games",
+        label: "Priorité GPU & CPU jeux (MMCSS)",
+        description: "Configure Tasks\\Games (GPU Priority=8, Priority=6, Scheduling=High) pour prioriser le rendu des jeux.",
+        category: "performance",
+        needs_admin: true,
+        needs_reboot: false,
+        kind: Kind::MmcssGames,
+    },
+    Tweak {
+        id: "win32_priority",
+        label: "Réactivité avant-plan (Win32Priority)",
+        description: "Win32PrioritySeparation=0x26 : favorise la fluidité (frametimes) du jeu au premier plan face aux tâches de fond.",
+        category: "performance",
+        needs_admin: true,
+        needs_reboot: false,
+        kind: reg(HKLM, r"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 0x26, Some(2), false),
+    },
+    Tweak {
+        id: "power_throttling_off",
+        label: "Bridage énergétique CPU désactivé",
+        description: "PowerThrottlingOff=1 : empêche Windows de brider la fréquence de processus utiles pendant vos sessions.",
+        category: "performance",
+        needs_admin: true,
+        needs_reboot: true,
+        kind: reg(HKLM, r"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", 1, None, false),
+    },
+    Tweak {
+        id: "mouse_raw",
+        label: "Souris brute 1:1 (sans accélération)",
+        description: "Désactive « Améliorer la précision du pointeur » Windows pour une visée constante et prévisible en jeu.",
+        category: "performance",
+        needs_admin: false,
+        needs_reboot: false,
+        kind: Kind::MouseRaw,
+    },
+    // --- Réseau & Wi-Fi ---
+    Tweak {
+        id: "wifi_power_saving",
+        label: "Économie d'énergie Wi-Fi désactivée",
+        description: "Passe la carte Wi-Fi en performances maximales (powercfg + PnP) pour supprimer les micro-coupures et pics de ping.",
+        category: "network",
+        needs_admin: false,
+        needs_reboot: false,
+        kind: Kind::WifiPowerSaving,
+    },
+    Tweak {
+        id: "wifi_no_scan",
+        label: "Scan Wi-Fi en arrière-plan coupé",
+        description: "Désactive la recherche périodique d'autres réseaux Wi-Fi (netsh wlan autoconfig) qui provoque des pics de latence toutes les 60 s.",
+        category: "network",
+        needs_admin: true,
+        needs_reboot: false,
+        kind: Kind::WifiNoScan,
+    },
     Tweak {
         id: "nagle",
         label: "Algorithme de Nagle désactivé",

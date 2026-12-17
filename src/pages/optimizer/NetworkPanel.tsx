@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api } from "../../lib/api";
 import { netApi, type Bufferbloat, type Diagnosis, type NetAdapter, type NetStats, type ServerResult } from "../../lib/netApi";
 import { buttonClass, primaryButtonClass } from "../../components/PageHeader";
 import { Sparkline } from "../../components/Sparkline";
@@ -83,6 +84,18 @@ function ConnectionCard({ adapter, error, onRetry }: { adapter: NetAdapter | nul
   const { num } = useFormat();
   const ms = useMs();
   const history = useGatewayPing(adapter);
+  const [wifiBusy, setWifiBusy] = useState(false);
+  const [wifiMsg, setWifiMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const boostWifi = () => {
+    setWifiBusy(true);
+    setWifiMsg(null);
+    api
+      .wifiBoost()
+      .then((text) => setWifiMsg({ ok: true, text }))
+      .catch((e) => setWifiMsg({ ok: false, text: String(e?.message ?? e) }))
+      .finally(() => setWifiBusy(false));
+  };
 
   if (adapter === null) {
     return (
@@ -138,7 +151,33 @@ function ConnectionCard({ adapter, error, onRetry }: { adapter: NetAdapter | nul
               <dd className="mt-0.5 truncate text-sm text-zinc-100">{v || "…"}</dd>
             </div>
           ))}
-          {adapter?.wireless && <p className="col-span-2 text-xs leading-relaxed text-amber-300/90">{t("net.wifiHint")}</p>}
+          {adapter?.wireless && adapter.wifi && (
+            <div className="col-span-2 rounded-2xl border border-accent-2/25 bg-accent-2/[0.06] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="dot text-[10px] text-accent-2">Wi-Fi · {adapter.wifi.ssid ?? adapter.name}</div>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-300">
+                    {adapter.wifi.signalPercent != null && (
+                      <span className={adapter.wifi.signalPercent >= 70 ? "text-accent-2" : adapter.wifi.signalPercent >= 45 ? "text-amber-300" : "text-red-300"}>
+                        Signal {adapter.wifi.signalPercent}%
+                      </span>
+                    )}
+                    {adapter.wifi.band && <span>{adapter.wifi.band}</span>}
+                    {adapter.wifi.channel != null && <span>Canal {adapter.wifi.channel}</span>}
+                    {adapter.wifi.radio && <span className="text-zinc-400">{adapter.wifi.radio}</span>}
+                  </div>
+                </div>
+                <button type="button" className={buttonClass} disabled={wifiBusy} onClick={boostWifi}>
+                  {wifiBusy ? "…" : t("net.wifiBoost")}
+                </button>
+              </div>
+              {adapter.wifi.band?.includes("2.4") && (
+                <p className="mt-2 text-[11px] text-amber-300/90">{t("net.wifi24Hint")}</p>
+              )}
+              {wifiMsg && <p className={`mt-2 text-xs ${wifiMsg.ok ? "text-accent-2" : "text-red-300"}`}>{wifiMsg.text}</p>}
+            </div>
+          )}
+          {adapter?.wireless && <p className="col-span-2 text-xs leading-relaxed text-zinc-400">{t("net.wifiHint")}</p>}
         </dl>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

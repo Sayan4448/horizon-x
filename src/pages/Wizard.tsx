@@ -124,7 +124,7 @@ export function Wizard({ onDone, elevated, onElevate }: Props) {
           <>
             <h2 className="dot text-2xl text-white">{t("wizard.categories")}</h2>
             <div className="mt-6 grid grid-cols-2 gap-3">
-              {CATEGORIES.map((cat) => {
+              {CATEGORIES.filter((c) => c.id !== "browser").map((cat) => {
                 const count =
                   tweaks.filter((tw) => tw.category === cat.id).length + actions.filter((a) => a.category === cat.id).length;
                 const on = selected.has(cat.id);

@@ -56,10 +56,19 @@ function GameCard({ game, delay, onOpen }: { game: Game; delay: number; onOpen: 
           candidates={game.art.cover}
           className="absolute inset-0 size-full object-cover transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-105"
           fallback={
-            <div className="absolute inset-0 overflow-hidden">
-              <ArtImage candidates={game.art.hero} className="absolute inset-0 size-full scale-125 object-cover blur-md" />
-              <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-accent/30 to-accent-2/10 p-4 text-center">
-                <span className="dot text-base leading-snug text-white">{game.name}</span>
+            <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-accent/25 via-zinc-950 to-accent-2/15">
+              <ArtImage candidates={game.art.hero} className="absolute inset-0 size-full scale-125 object-cover opacity-60 blur-md" />
+              <div className="relative flex size-full flex-col items-center justify-center gap-3 p-4 text-center">
+                <ArtImage
+                  candidates={game.art.logo}
+                  className="max-h-24 max-w-[78%] rounded-2xl object-contain drop-shadow-[0_10px_24px_rgb(0_0_0/0.7)] transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:scale-110"
+                  fallback={
+                    <div className="grid size-16 place-items-center rounded-2xl border border-white/20 bg-white/10 shadow-lg">
+                      <span className="dot text-2xl text-white">{game.name.slice(0, 2)}</span>
+                    </div>
+                  }
+                />
+                <span className="dot line-clamp-2 text-sm leading-snug text-white drop-shadow-[0_2px_10px_rgb(0_0_0/0.8)]">{game.name}</span>
               </div>
             </div>
           }

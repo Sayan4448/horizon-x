@@ -7,9 +7,33 @@ use std::{
 };
 use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 
-/// Fichiers qui trahissent un moteur de jeu (Unity, Godot, GZDoom, Steamworks). Pas `.pak` : Chromium/Electron en ont aussi.
-const MARKERS: &[&str] = &["unityplayer.dll", "gameassembly.dll", "steam_api64.dll", "steam_api.dll"];
-const MARKER_EXT: &[&str] = &["pck", "pk3", "wad"];
+/// Fichiers qui trahissent un moteur de jeu (Unity, Godot, GZDoom, Steamworks, Unreal, RPG Maker).
+/// Pas `.pak` : Chromium/Electron en ont aussi.
+const MARKERS: &[&str] = &[
+    "unityplayer.dll",
+    "gameassembly.dll",
+    "steam_api64.dll",
+    "steam_api.dll",
+    "eossdk-win64-shipping.dll",
+    "bink2w64.dll",
+    "fmod.dll",
+    "fmodstudio.dll",
+    "rgss102e.dll",
+    "rgss202e.dll",
+    "rgss301.dll",
+    "nw_elf.dll",
+];
+const MARKER_EXT: &[&str] = &["pck", "pk3", "wad", "uproject"];
+const KNOWN_GAME_EXES: &[&str] = &[
+    "minecraftlauncher.exe",
+    "prismlauncher.exe",
+    "modrinth app.exe",
+    "curseforge.exe",
+    "valorant.exe",
+    "riotclientservices.exe",
+    "leagueclient.exe",
+    "lunar client.exe",
+];
 
 pub fn scan(custom: &[String]) -> Vec<Game> {
     let mut games: Vec<Game> = desktops()
@@ -21,7 +45,14 @@ pub fn scan(custom: &[String]) -> Vec<Game> {
         .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("lnk")))
         .filter_map(|lnk| {
             let exe = lnk_target(&fs::read(&lnk).ok()?)?;
-            looks_like_game(exe.parent()?).then(|| game(lnk.file_stem()?.to_string_lossy().into(), exe)).flatten()
+            let is_game = exe.parent().is_some_and(looks_like_game)
+                || exe.file_name().is_some_and(|n| {
+                    let low = n.to_string_lossy().to_lowercase();
+                    low.ends_with("-win64-shipping.exe")
+                        || low.ends_with("-win32-shipping.exe")
+                        || KNOWN_GAME_EXES.contains(&low.as_str())
+                });
+            is_game.then(|| game(lnk.file_stem()?.to_string_lossy().into(), exe)).flatten()
         })
         .collect();
     games.extend(custom.iter().map(PathBuf::from).filter(|p| p.is_file()).filter_map(|exe| {
@@ -43,13 +74,14 @@ fn game(name: String, exe: PathBuf) -> Option<Game> {
     if !exe.extension()?.eq_ignore_ascii_case("exe") || !exe.is_file() {
         return None;
     }
+    let logo = super::icons::extract_exe_icon(&exe).into_iter().collect();
     Some(Game {
         id: format!("local:{}", exe.display().to_string().to_lowercase()),
         name,
         store: Store::Local,
         install_dir: exe.parent()?.to_path_buf(),
         launch_uri: exe.display().to_string(),
-        art: Art::default(),
+        art: Art { cover: Vec::new(), hero: Vec::new(), logo },
         playtime_minutes: None,
         last_played: None,
     })
@@ -101,13 +133,14 @@ fn roblox() -> Option<Game> {
         .get_value("")
         .ok()?;
     let exe = PathBuf::from(cmd.trim_start_matches('"').split('"').next()?);
+    let logo = super::icons::extract_exe_icon(&exe).into_iter().collect();
     Some(Game {
         id: "roblox:player".into(),
         name: "Roblox".into(),
         store: Store::Roblox,
         install_dir: exe.parent()?.to_path_buf(),
         launch_uri: "roblox://".into(),
-        art: Art::default(),
+        art: Art { cover: Vec::new(), hero: Vec::new(), logo },
         playtime_minutes: None,
         last_played: None,
     })

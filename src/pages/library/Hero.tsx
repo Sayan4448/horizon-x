@@ -225,11 +225,19 @@ function HeroLayer({ game, label, state, onGone, onOpen }: { game: Game; label: 
         }`}
       >
         <span className="dot text-[11px] text-accent-2">{t("library.featured")} · {source}</span>
-        <h2 className="dot max-w-2xl text-4xl leading-tight text-white [text-shadow:0_2px_24px_rgb(0_0_0/0.9)] line-clamp-2">
-          <button type="button" onClick={() => onOpen(game)} aria-label={t("detail.open", { name: game.name })} className="cursor-pointer text-left uppercase hover:text-accent-2">
-            {game.name}
-          </button>
-        </h2>
+        <div className="flex items-center gap-4">
+          {game.art.logo.length > 0 && (
+            <ArtImage
+              candidates={game.art.logo}
+              className="size-14 shrink-0 rounded-2xl border border-white/15 bg-black/30 object-contain p-1.5 backdrop-blur-md"
+            />
+          )}
+          <h2 className="dot max-w-2xl text-4xl leading-tight text-white [text-shadow:0_2px_24px_rgb(0_0_0/0.9)] line-clamp-2">
+            <button type="button" onClick={() => onOpen(game)} aria-label={t("detail.open", { name: game.name })} className="cursor-pointer text-left uppercase hover:text-accent-2">
+              {game.name}
+            </button>
+          </h2>
+        </div>
         {meta.length > 0 && <p className="text-sm text-zinc-300">{meta.join(" · ")}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <button type="button" onClick={launch} disabled={busy} data-sfx="launch" className={primaryButtonClass}>

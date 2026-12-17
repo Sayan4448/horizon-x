@@ -1299,6 +1299,7 @@ version = "1.0.7"
 dependencies = [
  "base64 0.22.1",
  "keyring",
+ "png",
  "serde",
  "serde_json",
  "sha2",

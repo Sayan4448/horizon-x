@@ -1,6 +1,16 @@
 // Contrat des commandes de diagnostic réseau (src-tauri/src/tweaks/netdiag.rs).
 import { invoke } from "@tauri-apps/api/core";
 
+export interface WifiDetails {
+  ssid: string | null;
+  signalPercent: number | null;
+  band: string | null;
+  channel: number | null;
+  radio: string | null;
+  rxMbps: number | null;
+  txMbps: number | null;
+}
+
 export interface NetAdapter {
   name: string;
   description: string;
@@ -11,6 +21,7 @@ export interface NetAdapter {
   gateway: string | null;
   /** Port TCP sur lequel la passerelle répond ; null = passerelle non mesurable. */
   gatewayPort: number | null;
+  wifi: WifiDetails | null;
 }
 
 export interface NetStats {

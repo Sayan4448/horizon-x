@@ -27,7 +27,7 @@ export interface Game {
 }
 
 // ---------- Optimiseur ----------
-export type CategoryId = "privacy" | "performance" | "cleanup" | "network";
+export type CategoryId = "privacy" | "performance" | "cleanup" | "network" | "browser";
 
 export interface TweakState {
   id: string;
@@ -44,9 +44,41 @@ export interface ActionInfo {
   id: string;
   label: string;
   description: string;
+  details: string;
+  preserves: string;
+  warning: string | null;
   category: CategoryId | "system";
   needsAdmin: boolean;
   sizeBytes: number | null;
+}
+
+export interface BrowserInfo {
+  id: string;
+  name: string;
+  installed: boolean;
+  running: boolean;
+  processCount: number;
+  ramBytes: number;
+  cacheBytes: number;
+  supportsPolicies: boolean;
+  memorySaver: boolean;
+  backgroundOff: boolean;
+  preloadOff: boolean;
+}
+
+export interface TrimResult {
+  id: string;
+  name: string;
+  beforeBytes: number;
+  afterBytes: number;
+  freedBytes: number;
+  trimmedProcesses: number;
+}
+
+export interface BrowserCleanResult {
+  id: string;
+  freedBytes: number;
+  message: string;
 }
 
 export interface ActionResult {
@@ -192,6 +224,13 @@ export const api = {
   dnsSet: (id: string) => invoke<DnsStatus>("dns_set", { id }),
   /** [id fournisseur, latence ms | null] */
   dnsLatencies: () => invoke<[string, number | null][]>("dns_latencies"),
+  wifiBoost: () => invoke<string>("wifi_boost"),
+  browserList: () => invoke<BrowserInfo[]>("browser_list"),
+  browserSetPolicy: (id: string, setting: string, enabled: boolean) =>
+    invoke<BrowserInfo>("browser_set_policy", { id, setting, enabled }),
+  browserOptimizeSafe: (id: string) => invoke<BrowserInfo>("browser_optimize_safe", { id }),
+  browserTrimRam: (id: string) => invoke<TrimResult>("browser_trim_ram", { id }),
+  browserCleanCache: (id: string) => invoke<BrowserCleanResult>("browser_clean_cache", { id }),
   runBoost: () => invoke<string[]>("run_boost"),
 
   // Système
@@ -242,25 +281,31 @@ export const CATEGORIES: { id: CategoryId; label: string; description: string; i
   {
     id: "performance",
     label: "Performances",
-    description: "Mode Jeu, GPU, plan d'alimentation, Game Bar.",
+    description: "Mode Jeu, GPU, plan d'alimentation, souris.",
     icon: "M13 3 5 14h6l-1 7 8-11h-6z",
+  },
+  {
+    id: "browser",
+    label: "Navigateurs",
+    description: "Brave, Chrome, Edge, Firefox : -70 % RAM sans rien casser.",
+    icon: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 0c2.5 2.7 4 6.2 4 10s-1.5 7.3-4 10m0-20c-2.5 2.7-4 6.2-4 10s1.5 7.3 4 10M2.5 9h19M2.5 15h19",
+  },
+  {
+    id: "network",
+    label: "Réseau & Wi-Fi",
+    description: "Wi-Fi stable, DNS, Nagle, bridage réseau.",
+    icon: "M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01",
+  },
+  {
+    id: "cleanup",
+    label: "Nettoyage",
+    description: "Temporaires, caches navigateurs, GPU, journaux.",
+    icon: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   },
   {
     id: "privacy",
     label: "Confidentialité",
     description: "Télémétrie, pistage publicitaire, historique.",
     icon: "M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z",
-  },
-  {
-    id: "cleanup",
-    label: "Nettoyage",
-    description: "Temporaires, caches shader GPU, journaux.",
-    icon: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
-  },
-  {
-    id: "network",
-    label: "Réseau",
-    description: "DNS, Nagle, bridage réseau, P2P Windows Update.",
-    icon: "M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01",
   },
 ];

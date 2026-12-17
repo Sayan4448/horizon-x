@@ -2,7 +2,7 @@ use super::blocking;
 use crate::{
     error::AppError,
     settings,
-    tweaks::{self, actions, boost, dns, netdiag},
+    tweaks::{self, actions, boost, browser, dns, netdiag, wifi},
 };
 
 #[tauri::command]
@@ -74,4 +74,34 @@ pub async fn net_diagnose(gateway: Option<String>, port: Option<u16>) -> Result<
 #[tauri::command]
 pub async fn net_bufferbloat() -> Result<netdiag::Bufferbloat, AppError> {
     blocking(netdiag::bufferbloat).await?
+}
+
+#[tauri::command]
+pub async fn wifi_boost() -> Result<String, AppError> {
+    blocking(wifi::boost_wifi).await?
+}
+
+#[tauri::command]
+pub async fn browser_list() -> Result<Vec<browser::BrowserInfo>, AppError> {
+    blocking(browser::list).await
+}
+
+#[tauri::command]
+pub async fn browser_set_policy(id: String, setting: String, enabled: bool) -> Result<browser::BrowserInfo, AppError> {
+    blocking(move || browser::set_policy(&id, &setting, enabled)).await?
+}
+
+#[tauri::command]
+pub async fn browser_optimize_safe(id: String) -> Result<browser::BrowserInfo, AppError> {
+    blocking(move || browser::optimize_safe(&id)).await?
+}
+
+#[tauri::command]
+pub async fn browser_trim_ram(id: String) -> Result<browser::TrimResult, AppError> {
+    blocking(move || browser::trim_ram(&id)).await?
+}
+
+#[tauri::command]
+pub async fn browser_clean_cache(id: String) -> Result<browser::BrowserCleanResult, AppError> {
+    blocking(move || browser::clean_cache(&id)).await?
 }

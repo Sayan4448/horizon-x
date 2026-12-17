@@ -1,6 +1,8 @@
 //! Détection des jeux installés. Chaque store a son module ; un store absent donne une liste vide.
 
+mod art_lookup;
 mod epic;
+pub mod icons;
 mod local;
 mod steam;
 mod vdf;
@@ -65,13 +67,16 @@ pub fn scan_all() -> Vec<Game> {
             g.last_played = Some(g.last_played.map_or(t, |s| s.max(t)));
         }
     }
+    art_lookup::populate_missing_art(&mut games);
     games.sort_by_key(|g| g.name.to_lowercase());
     games
 }
 
 /// Dossiers d'images locales à ouvrir au protocole asset.
 pub fn art_dirs() -> Vec<PathBuf> {
-    steam::art_dir().into_iter().collect()
+    let mut dirs: Vec<PathBuf> = steam::art_dir().into_iter().collect();
+    dirs.push(icons::cache_dir());
+    dirs
 }
 
 /// Dossier d'installation de Steam (réglage personnalisé ou registre).

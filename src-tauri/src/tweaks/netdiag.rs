@@ -23,6 +23,18 @@ const SAMPLE_GAP: Duration = Duration::from_millis(80);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct WifiDetails {
+    pub ssid: Option<String>,
+    pub signal_percent: Option<u32>,
+    pub band: Option<String>,
+    pub channel: Option<u32>,
+    pub radio: Option<String>,
+    pub rx_mbps: Option<u32>,
+    pub tx_mbps: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Adapter {
     pub name: String,
     pub description: String,
@@ -33,6 +45,7 @@ pub struct Adapter {
     pub gateway: Option<String>,
     /// Port TCP sur lequel la passerelle répond (DNS de la box, page d'admin…), pour les mesures.
     pub gateway_port: Option<u16>,
+    pub wifi: Option<WifiDetails>,
 }
 
 #[derive(Deserialize)]
@@ -75,6 +88,7 @@ fn to_adapter(raw: RawAdapter) -> Adapter {
         || ["wi-fi", "wireless", "wlan"].iter().any(|w| description.to_lowercase().contains(w));
     let gateway = non_empty(raw.gateway);
     let gateway_port = gateway.as_deref().and_then(|g| g.parse::<IpAddr>().ok()).and_then(gateway_port);
+    let wifi = wireless.then(read_wifi_details).flatten();
     Adapter {
         name: raw.name.unwrap_or_default(),
         description,
@@ -83,7 +97,59 @@ fn to_adapter(raw: RawAdapter) -> Adapter {
         ipv4: non_empty(raw.ipv4),
         gateway,
         gateway_port,
+        wifi,
     }
+}
+
+fn read_wifi_details() -> Option<WifiDetails> {
+    let out = crate::sys::run("netsh", &["wlan", "show", "interfaces"]).ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    Some(parse_wifi_interfaces(&text))
+}
+
+pub fn parse_wifi_interfaces(text: &str) -> WifiDetails {
+    let mut details = WifiDetails {
+        ssid: None,
+        signal_percent: None,
+        band: None,
+        channel: None,
+        radio: None,
+        rx_mbps: None,
+        tx_mbps: None,
+    };
+    let num = |s: &str| -> Option<u32> {
+        let digits: String = s.chars().skip_while(|c| !c.is_ascii_digit()).take_while(|c| c.is_ascii_digit()).collect();
+        digits.parse().ok()
+    };
+    for line in text.lines() {
+        let Some((k, v)) = line.split_once(':') else { continue };
+        let key = k.trim().to_lowercase();
+        let val = v.trim();
+        if val.is_empty() {
+            continue;
+        }
+        if key == "ssid" && details.ssid.is_none() {
+            details.ssid = Some(val.to_owned());
+        } else if key.contains("signal") && details.signal_percent.is_none() {
+            details.signal_percent = num(val);
+        } else if (key.contains("band") || key.contains("bande")) && details.band.is_none() {
+            details.band = Some(val.to_owned());
+        } else if (key.contains("channel") || key.contains("canal")) && details.channel.is_none() {
+            details.channel = num(val);
+        } else if (key.contains("radio")) && details.radio.is_none() {
+            details.radio = Some(val.to_owned());
+        } else if (key.contains("receive") || key.contains("réception") || key.contains("reception")) && details.rx_mbps.is_none() {
+            details.rx_mbps = num(val);
+        } else if (key.contains("transmit") || key.contains("transmission")) && details.tx_mbps.is_none() {
+            details.tx_mbps = num(val);
+        }
+    }
+    if details.band.is_none() {
+        if let Some(ch) = details.channel {
+            details.band = Some(if ch <= 14 { "2.4 GHz" } else { "5 GHz" }.into());
+        }
+    }
+    details
 }
 
 /// Premier port ouvert de la passerelle. Un port fermé ne sert à rien : Windows réessaie

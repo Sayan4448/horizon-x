@@ -12,6 +12,8 @@ import { installGlassGlow } from "./components/glassGlow";
 import { withViewTransition } from "./lib/motion";
 
 // Pages lourdes chargées à la demande : démarrage plus léger, la bibliothèque reste immédiate.
+import { ThemePicker } from "./components/ThemePicker";
+import { savedTheme } from "./lib/theme";
 const Optimizer = lazy(() => import("./pages/Optimizer").then((m) => ({ default: m.Optimizer })));
 const Assistant = lazy(() => import("./pages/Assistant").then((m) => ({ default: m.Assistant })));
 const Specs = lazy(() => import("./pages/Specs").then((m) => ({ default: m.Specs })));
@@ -26,8 +28,9 @@ export default function App() {
   const [page, setPage] = useState<Page>("library");
   const [elevated, setElevated] = useState<boolean | null>(null);
   const [elevateError, setElevateError] = useState<string | null>(null);
+  const [themeChosen, setThemeChosen] = useState(() => savedTheme() !== null);
   const [splash, setSplash] = useState(true); // App n'est monté qu'une fois par lancement
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
 
   useEffect(installSfx, []);
   useEffect(installGlassGlow, []);
@@ -46,6 +49,15 @@ export default function App() {
   return (
     <div className="flex h-full flex-col">
       {splash && <Splash onDone={() => setSplash(false)} />}
+      {!splash && !themeChosen && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-8 backdrop-blur-md">
+          <div className="glass w-full max-w-3xl animate-rise rounded-3xl p-6">
+            <h2 className="dot text-2xl text-white">{t("theme.title")}</h2>
+            <p className="mt-1 mb-4 text-sm text-zinc-400">{t("theme.firstRun")}</p>
+            <ThemePicker onPick={() => setTimeout(() => setThemeChosen(true), 350)} />
+          </div>
+        </div>
+      )}
       <TitleBar />
       {!wizardDone ? (
         <div className="min-h-0 flex-1 overflow-y-auto">

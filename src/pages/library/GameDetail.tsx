@@ -44,10 +44,20 @@ export function GameDetail({ game, onClose, onRemoved }: { game: Game; onClose: 
                 <ArtImage
                   candidates={game.art.cover}
                   className="absolute inset-0 size-full scale-125 object-cover blur-xl"
-                  fallback={<div className="absolute inset-0 bg-gradient-to-br from-accent/30 via-ink to-accent-2/20" />}
+                  fallback={
+                    <div className="grid size-full place-items-center bg-gradient-to-br from-accent/30 via-ink to-accent-2/20">
+                      <ArtImage candidates={game.art.logo} className="size-24 rounded-2xl object-contain drop-shadow-2xl" />
+                    </div>
+                  }
                 />
               }
             />
+            {game.art.logo.length > 0 && (game.art.hero.length > 0 || game.art.cover.length > 0) && (
+              <ArtImage
+                candidates={game.art.logo}
+                className="absolute bottom-4 left-6 z-10 max-h-14 max-w-48 rounded-xl object-contain drop-shadow-[0_4px_16px_rgb(0_0_0/0.85)]"
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/30 to-transparent" />
           </div>
         </div>

@@ -9,3 +9,5 @@ src-tauri/gen/
 *.key
 *.key.password
 graphify-out/
+version/
+public/__trailer_wall.jpg
