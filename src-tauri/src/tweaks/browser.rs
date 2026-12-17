@@ -371,16 +371,32 @@ pub fn trim_ram(id: &str) -> Result<TrimResult, AppError> {
     })
 }
 
+/// Lien symbolique ou point d'analyse (jonction) : on ne le suit jamais.
+fn is_link(p: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    fs::symlink_metadata(p).map_or(true, |m| m.file_type().is_symlink() || m.file_attributes() & 0x400 != 0)
+}
+
 /// Nettoie uniquement les caches régénérables d'un navigateur (jamais cookies, mots de passe ni sessions).
 pub fn clean_cache(id: &str) -> Result<BrowserCleanResult, AppError> {
     let def = find_def(id)?;
-    let dirs = cache_dirs_for(def);
+    // Jamais au travers d'un lien (symlink, jonction) ni hors du dossier de données du navigateur.
+    let root = data_root(def).and_then(|r| r.canonicalize().ok());
+    let dirs: Vec<PathBuf> = cache_dirs_for(def)
+        .into_iter()
+        .filter(|d| !is_link(d))
+        .filter(|d| match (&root, d.canonicalize()) {
+            (Some(r), Ok(c)) => c.starts_with(r),
+            _ => false,
+        })
+        .collect();
     let before: u64 = dirs.iter().map(|d| dir_size(d)).sum();
     for dir in &dirs {
         let Ok(entries) = fs::read_dir(dir) else { continue };
         for entry in entries.flatten() {
             let path = entry.path();
             let _ = match path.symlink_metadata() {
+                Ok(_) if is_link(&path) => continue,
                 Ok(m) if m.is_dir() => fs::remove_dir_all(&path),
                 _ => fs::remove_file(&path),
             };

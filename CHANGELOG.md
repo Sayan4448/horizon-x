@@ -2,6 +2,11 @@
 
 Toutes les évolutions notables de Horizon X. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.9] — 2026-12-17
+
+### Sécurité
+- Nettoyage du cache navigateur : ne suit plus aucun lien ni jonction et reste dans le dossier du navigateur.
+
 ## [1.0.8] — 2026-12-17
 
 ### Ajouté
